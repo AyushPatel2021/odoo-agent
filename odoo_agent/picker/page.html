@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Odoo Lens</title>
+<style>
+body{margin:0;background:#fafafa;color:#1f2937;font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:560px;margin:72px auto;padding:0 24px}
+h1{font-size:26px;margin:0 0 8px}
+p{margin:0 0 16px;color:#4b5563}
+a.bm{display:inline-block;margin:8px 0 24px;padding:10px 18px;border-radius:999px;background:#F06292;color:#fff;text-decoration:none;font-weight:600}
+ol{padding-left:20px;color:#374151}
+li{margin-bottom:6px}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,monospace;background:#f1f1f4;padding:1px 6px;border-radius:4px}
+small{color:#6b7280}
+</style>
+<link rel="icon" href="data:image/webp;base64,UklGRu4DAABXRUJQVlA4WAoAAAAQAAAALwAALwAAQUxQSK4BAAABkFtr2yI37/z/zOaSzI6Y7R7YLkAQmZkLWBVgypRKqZldgSKGKswklmbn+7/XNPRtAxHBwG0jRedjxrm+AYWcB7DrwuDoh2XV5Q+jgxd2AfAOFUUe2HxneImFlobvbAZ8VKlxwJaBWZJBgpKkBgkkZwe2AFVmejT6Z8lMlIVUMnK2vwFf2sQ4OE5mygo0I8cPIi7t+hZyYxVHFvpK2hi3SWENQt5GXNJJYC1BCluPHoqyJhX25HbmsHcpBNYWwtJeuP9ej8Y0hQaE0w0fAR5NZjSRsQkPh42zaSsz0UpnN8LFeERDjxAjOXXl8hUjl6+cStAGD9+/fWfm7fuH2EFjOy5qKoZSvThEoSHh0KiKGhId/UJjX34sGfvRYW6dudlVY7Ofaeyz/Y7s35OLmmaGUr1o/57j7svnL8w8f3kXbZBcuHXzlpGbty4ksK8z9nXMvE7m6nArGGjl6jAc9i3TxPK+3O/To3tyfKa28clu+IJfshFXdAZRcvLEoWNHKzt26MTJJHIlieI8azpfmi4i7B8hUwkVSEqO7EdUISckzeo5oZnAm+eQNuYc8xwFVlA4IBoCAABQCwCdASowADAAPlEejUQjoaGXHAZkOAUEpdgEqKEqVsXp4DCzLJIfRGqzY4yHznn7M8AD9VfYA/UkowW5MwmC074lGV+NdDa04YYVINjHA/FliWfqAXRs5USa6Ykls1vBnnAA/vypDL3SZSuzVD+5cZh3YxSXV9JSgz84J0g+cyAoetmjkFfIID7/0/O9tvm1ikpYSIXNSeVY58z5BtSTqNi+AMY0SjVRKjw0vYVMguMAC+7uZbhNX5r8C/fqdDof8OPw9D41wU5VVjlrOAwr377FzR4//FIqFI6/AAZxAsLvyNbxPN5z7iBNVt8wE9Lr4LBrK1hwjU6spKiBfjMIJN35VSZnKVzmcKTRYW2J7+Fh9L/mh0+ew5ZEdc9wElfHuKzcPGYea3YIqN4kKCHS4iu1w/G/y5iqVpgZPv0BfyeCEWIg9Z6o6DRzT0wmIA1f/ekD3kMPfpIWGe/E9+or7jGKdcKKj/L/D0hLgDr0ikP+BPFF7BbjL13/GemxPx0d0XiBvbSDKyjjrT1uYuMuAT7IUb+Ew/3xvMYFDIliEC9fuYlO4Uk7lPXkC7YHgTQwcVv63CHwmXKNvtSNeDqSYahHQNiVbxhFAhdEMDXu939lCAWEwjF01ydCYZcADOiwkEX/G+apQCvOVxeN102mYvZTExNm+dN0txROxkTPESimOHJNO9bTd0o44jbqseVoDz0kmfzeDQAA">
+</head>
+<body>
+<main>
+<h1><img src="data:image/webp;base64,UklGRu4DAABXRUJQVlA4WAoAAAAQAAAALwAALwAAQUxQSK4BAAABkFtr2yI37/z/zOaSzI6Y7R7YLkAQmZkLWBVgypRKqZldgSKGKswklmbn+7/XNPRtAxHBwG0jRedjxrm+AYWcB7DrwuDoh2XV5Q+jgxd2AfAOFUUe2HxneImFlobvbAZ8VKlxwJaBWZJBgpKkBgkkZwe2AFVmejT6Z8lMlIVUMnK2vwFf2sQ4OE5mygo0I8cPIi7t+hZyYxVHFvpK2hi3SWENQt5GXNJJYC1BCluPHoqyJhX25HbmsHcpBNYWwtJeuP9ej8Y0hQaE0w0fAR5NZjSRsQkPh42zaSsz0UpnN8LFeERDjxAjOXXl8hUjl6+cStAGD9+/fWfm7fuH2EFjOy5qKoZSvThEoSHh0KiKGhId/UJjX34sGfvRYW6dudlVY7Ofaeyz/Y7s35OLmmaGUr1o/57j7svnL8w8f3kXbZBcuHXzlpGbty4ksK8z9nXMvE7m6nArGGjl6jAc9i3TxPK+3O/To3tyfKa28clu+IJfshFXdAZRcvLEoWNHKzt26MTJJHIlieI8azpfmi4i7B8hUwkVSEqO7EdUISckzeo5oZnAm+eQNuYc8xwFVlA4IBoCAABQCwCdASowADAAPlEejUQjoaGXHAZkOAUEpdgEqKEqVsXp4DCzLJIfRGqzY4yHznn7M8AD9VfYA/UkowW5MwmC074lGV+NdDa04YYVINjHA/FliWfqAXRs5USa6Ykls1vBnnAA/vypDL3SZSuzVD+5cZh3YxSXV9JSgz84J0g+cyAoetmjkFfIID7/0/O9tvm1ikpYSIXNSeVY58z5BtSTqNi+AMY0SjVRKjw0vYVMguMAC+7uZbhNX5r8C/fqdDof8OPw9D41wU5VVjlrOAwr377FzR4//FIqFI6/AAZxAsLvyNbxPN5z7iBNVt8wE9Lr4LBrK1hwjU6spKiBfjMIJN35VSZnKVzmcKTRYW2J7+Fh9L/mh0+ew5ZEdc9wElfHuKzcPGYea3YIqN4kKCHS4iu1w/G/y5iqVpgZPv0BfyeCEWIg9Z6o6DRzT0wmIA1f/ekD3kMPfpIWGe/E9+or7jGKdcKKj/L/D0hLgDr0ikP+BPFF7BbjL13/GemxPx0d0XiBvbSDKyjjrT1uYuMuAT7IUb+Ew/3xvMYFDIliEC9fuYlO4Uk7lPXkC7YHgTQwcVv63CHwmXKNvtSNeDqSYahHQNiVbxhFAhdEMDXu939lCAWEwjF01ydCYZcADOiwkEX/G+apQCvOVxeN102mYvZTExNm+dN0txROxkTPESimOHJNO9bTd0o44jbqseVoDz0kmfzeDQAA" width="28" height="28" alt="" style="vertical-align:-3px;margin-right:10px">Odoo Lens</h1>
+<p>Point at any part of an Odoo 17 to 20 screen and give your AI agent the component, template, element and CSS
+behind it. It runs in your browser tab; its only call is a read-only lookup of xml ids on that Odoo page's own
+server.</p>
+<a class="bm" href="{{LINK}}" title="Drag me onto your bookmarks bar">Odoo Lens</a>
+<p><small>Build {{BUILD}}: every pick ends with "lens build: {{BUILD}}". Another code there means an old bookmark: drag this one again.</small></p>
+<ol>
+<li>Drag the button onto your bookmarks bar.</li>
+<li>On any Odoo page (backend, portal or website), click the bookmark and point at the element.</li>
+<li>Click it: the context pack is on your clipboard. Paste it into your agent's chat. <code>Ctrl</code>+click
+(<code>Cmd</code> on a Mac) copies only the technical name (a field, a button, a menu, a filter, a view or the record);
+<code>Shift</code>+click the full pick; <code>Alt</code>+click only the xpath.
+<code>Esc</code> cancels.</li>
+</ol>
+<small>Written by <code>odoo-agent picker</code>; run it again after an update to get the newest picker.</small>
+</main>
+</body>
+</html>

@@ -1,0 +1,11 @@
+#!/usr/bin/env python3
+"""odoo-sheet: alias of `odoo-agent sheet` (kept for scripts and skills that call it)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+from odoo_agent.cmd_sheet import probe, render, render_arch  # noqa: E402,F401  (re-exported for tests/scripts)
+
+if __name__ == "__main__":
+    from odoo_agent.cli import main
+    sys.exit(main(["sheet"] + sys.argv[1:]))

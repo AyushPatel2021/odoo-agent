@@ -1,0 +1,1025 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>odoo-agent panel</title>
+<link rel="icon" href="data:image/webp;base64,UklGRu4DAABXRUJQVlA4WAoAAAAQAAAALwAALwAAQUxQSK4BAAABkFtr2yI37/z/zOaSzI6Y7R7YLkAQmZkLWBVgypRKqZldgSKGKswklmbn+7/XNPRtAxHBwG0jRedjxrm+AYWcB7DrwuDoh2XV5Q+jgxd2AfAOFUUe2HxneImFlobvbAZ8VKlxwJaBWZJBgpKkBgkkZwe2AFVmejT6Z8lMlIVUMnK2vwFf2sQ4OE5mygo0I8cPIi7t+hZyYxVHFvpK2hi3SWENQt5GXNJJYC1BCluPHoqyJhX25HbmsHcpBNYWwtJeuP9ej8Y0hQaE0w0fAR5NZjSRsQkPh42zaSsz0UpnN8LFeERDjxAjOXXl8hUjl6+cStAGD9+/fWfm7fuH2EFjOy5qKoZSvThEoSHh0KiKGhId/UJjX34sGfvRYW6dudlVY7Ofaeyz/Y7s35OLmmaGUr1o/57j7svnL8w8f3kXbZBcuHXzlpGbty4ksK8z9nXMvE7m6nArGGjl6jAc9i3TxPK+3O/To3tyfKa28clu+IJfshFXdAZRcvLEoWNHKzt26MTJJHIlieI8azpfmi4i7B8hUwkVSEqO7EdUISckzeo5oZnAm+eQNuYc8xwFVlA4IBoCAABQCwCdASowADAAPlEejUQjoaGXHAZkOAUEpdgEqKEqVsXp4DCzLJIfRGqzY4yHznn7M8AD9VfYA/UkowW5MwmC074lGV+NdDa04YYVINjHA/FliWfqAXRs5USa6Ykls1vBnnAA/vypDL3SZSuzVD+5cZh3YxSXV9JSgz84J0g+cyAoetmjkFfIID7/0/O9tvm1ikpYSIXNSeVY58z5BtSTqNi+AMY0SjVRKjw0vYVMguMAC+7uZbhNX5r8C/fqdDof8OPw9D41wU5VVjlrOAwr377FzR4//FIqFI6/AAZxAsLvyNbxPN5z7iBNVt8wE9Lr4LBrK1hwjU6spKiBfjMIJN35VSZnKVzmcKTRYW2J7+Fh9L/mh0+ew5ZEdc9wElfHuKzcPGYea3YIqN4kKCHS4iu1w/G/y5iqVpgZPv0BfyeCEWIg9Z6o6DRzT0wmIA1f/ekD3kMPfpIWGe/E9+or7jGKdcKKj/L/D0hLgDr0ikP+BPFF7BbjL13/GemxPx0d0XiBvbSDKyjjrT1uYuMuAT7IUb+Ew/3xvMYFDIliEC9fuYlO4Uk7lPXkC7YHgTQwcVv63CHwmXKNvtSNeDqSYahHQNiVbxhFAhdEMDXu939lCAWEwjF01ydCYZcADOiwkEX/G+apQCvOVxeN102mYvZTExNm+dN0txROxkTPESimOHJNO9bTd0o44jbqseVoDz0kmfzeDQAA">
+<style>
+:root {
+  --bg: #07080a; --surface: #101111; --surface-2: #161718; --surface-3: #1d1e20;
+  --fg: #f9f9f9; --fg-2: #cecece; --muted: #9c9c9d; --meta: #6a6b6c;
+  --border: rgba(255,255,255,0.08); --border-soft: rgba(255,255,255,0.05);
+  --accent: #a78bfa; --accent-on: #0b0b12; --accent-soft: rgba(167,139,250,0.14);
+  --success: hsl(151,59%,59%); --success-soft: hsla(151,59%,59%,0.13);
+  --warn: hsl(43,100%,60%); --warn-soft: hsla(43,100%,60%,0.13);
+  --danger: hsl(0,100%,69%); --danger-soft: hsla(0,100%,69%,0.13);
+  --font-body: "Inter", -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --r-sm: 6px; --r-md: 8px; --r-lg: 12px;
+  --shadow: 0 12px 40px rgba(0,0,0,0.5);
+}
+[data-theme="light"] {
+  --bg: oklch(97% 0.005 250); --surface: #ffffff; --surface-2: oklch(98.5% 0.004 250); --surface-3: oklch(95% 0.006 250);
+  --fg: oklch(22% 0.02 240); --fg-2: oklch(35% 0.02 240); --muted: oklch(50% 0.018 240); --meta: oklch(62% 0.014 240);
+  --border: oklch(90% 0.008 240); --border-soft: oklch(94% 0.006 240);
+  --accent: #6d4fd8; --accent-on: #ffffff; --accent-soft: rgba(109,79,216,0.1);
+  --shadow: 0 12px 40px rgba(20,20,40,0.15);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 13px/1.5 var(--font-body); -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+code, .mono { font-family: var(--font-mono); font-size: 12px; }
+a { color: var(--accent); text-decoration: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* shell */
+.app { display: grid; grid-template-columns: 48px 264px 1fr; grid-template-rows: 40px 1fr 24px; height: 100vh; }
+.titlebar { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; letter-spacing: 0.1px; }
+.brand-mark { width: 18px; height: 18px; background: url(data:image/webp;base64,UklGRu4DAABXRUJQVlA4WAoAAAAQAAAALwAALwAAQUxQSK4BAAABkFtr2yI37/z/zOaSzI6Y7R7YLkAQmZkLWBVgypRKqZldgSKGKswklmbn+7/XNPRtAxHBwG0jRedjxrm+AYWcB7DrwuDoh2XV5Q+jgxd2AfAOFUUe2HxneImFlobvbAZ8VKlxwJaBWZJBgpKkBgkkZwe2AFVmejT6Z8lMlIVUMnK2vwFf2sQ4OE5mygo0I8cPIi7t+hZyYxVHFvpK2hi3SWENQt5GXNJJYC1BCluPHoqyJhX25HbmsHcpBNYWwtJeuP9ej8Y0hQaE0w0fAR5NZjSRsQkPh42zaSsz0UpnN8LFeERDjxAjOXXl8hUjl6+cStAGD9+/fWfm7fuH2EFjOy5qKoZSvThEoSHh0KiKGhId/UJjX34sGfvRYW6dudlVY7Ofaeyz/Y7s35OLmmaGUr1o/57j7svnL8w8f3kXbZBcuHXzlpGbty4ksK8z9nXMvE7m6nArGGjl6jAc9i3TxPK+3O/To3tyfKa28clu+IJfshFXdAZRcvLEoWNHKzt26MTJJHIlieI8azpfmi4i7B8hUwkVSEqO7EdUISckzeo5oZnAm+eQNuYc8xwFVlA4IBoCAABQCwCdASowADAAPlEejUQjoaGXHAZkOAUEpdgEqKEqVsXp4DCzLJIfRGqzY4yHznn7M8AD9VfYA/UkowW5MwmC074lGV+NdDa04YYVINjHA/FliWfqAXRs5USa6Ykls1vBnnAA/vypDL3SZSuzVD+5cZh3YxSXV9JSgz84J0g+cyAoetmjkFfIID7/0/O9tvm1ikpYSIXNSeVY58z5BtSTqNi+AMY0SjVRKjw0vYVMguMAC+7uZbhNX5r8C/fqdDof8OPw9D41wU5VVjlrOAwr377FzR4//FIqFI6/AAZxAsLvyNbxPN5z7iBNVt8wE9Lr4LBrK1hwjU6spKiBfjMIJN35VSZnKVzmcKTRYW2J7+Fh9L/mh0+ew5ZEdc9wElfHuKzcPGYea3YIqN4kKCHS4iu1w/G/y5iqVpgZPv0BfyeCEWIg9Z6o6DRzT0wmIA1f/ekD3kMPfpIWGe/E9+or7jGKdcKKj/L/D0hLgDr0ikP+BPFF7BbjL13/GemxPx0d0XiBvbSDKyjjrT1uYuMuAT7IUb+Ew/3xvMYFDIliEC9fuYlO4Uk7lPXkC7YHgTQwcVv63CHwmXKNvtSNeDqSYahHQNiVbxhFAhdEMDXu939lCAWEwjF01ydCYZcADOiwkEX/G+apQCvOVxeN102mYvZTExNm+dN0txROxkTPESimOHJNO9bTd0o44jbqseVoDz0kmfzeDQAA) center / contain no-repeat; }
+.search { margin: 0 auto; width: min(460px, 40vw); display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); color: var(--meta); cursor: pointer; }
+.search kbd { margin-left: auto; }
+kbd { font-family: var(--font-mono); font-size: 11px; padding: 0 5px; border: 1px solid var(--border); border-radius: 4px; color: var(--muted); background: var(--surface-3); }
+.health { display: flex; gap: 6px; }
+.activity { grid-row: 2; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; align-items: center; padding-top: 6px; gap: 2px; }
+.act { width: 40px; height: 40px; border: 0; background: none; color: var(--meta); border-radius: var(--r-md); display: grid; place-items: center; cursor: pointer; position: relative; }
+.act:hover { color: var(--fg-2); background: var(--surface-3); }
+.act.on { color: var(--fg); }
+.act.on::before { content: ""; position: absolute; left: -4px; top: 9px; bottom: 9px; width: 2px; border-radius: 2px; background: var(--accent); }
+.act .dot { position: absolute; top: 8px; right: 8px; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
+.act-spacer { flex: 1; }
+.side { grid-row: 2; background: var(--surface); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-width: 0; }
+.side-head { display: flex; align-items: center; height: 34px; padding: 0 8px 0 14px; font-size: 11px; font-weight: 600; letter-spacing: 0.6px; text-transform: uppercase; color: var(--muted); }
+.side-head .grow { flex: 1; }
+.tree { overflow: auto; flex: 1; padding-bottom: 12px; }
+.node { display: flex; align-items: center; gap: 6px; height: 26px; padding-right: 6px; cursor: pointer; color: var(--fg-2); white-space: nowrap; border: 1px solid transparent; }
+.node:hover { background: var(--surface-3); }
+.node.sel { background: var(--accent-soft); color: var(--fg); border-color: color-mix(in oklab, var(--accent) 40%, transparent); }
+.node .chev { width: 14px; color: var(--meta); transition: transform .12s; flex: none; }
+.node.open > .chev { transform: rotate(90deg); }
+.node .label { overflow: hidden; text-overflow: ellipsis; }
+.node .tail { margin-left: auto; display: flex; gap: 2px; align-items: center; color: var(--meta); font-size: 11px; }
+.node .hov { display: none; }
+.node:hover .hov { display: inline-flex; }
+.group-label { font-weight: 600; color: var(--fg); font-size: 12px; }
+.status { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+.s-ok { background: var(--success); } .s-warn { background: var(--warn); } .s-off { background: var(--meta); } .s-bad { background: var(--danger); }
+.main { grid-row: 2; overflow: auto; min-width: 0; }
+.statusbar { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; padding: 0 10px; font-size: 11.5px; color: var(--fg-2); background: color-mix(in oklab, var(--accent) 22%, var(--surface)); border-top: 1px solid var(--border); }
+.statusbar .sp { margin-left: auto; }
+.statusbar button { border: 0; background: none; color: inherit; cursor: pointer; padding: 0 4px; display: inline-flex; gap: 5px; align-items: center; }
+.statusbar button:hover { color: var(--fg); }
+
+/* content */
+.page { max-width: 1120px; margin: 0 auto; padding: 22px 28px 60px; }
+.crumbs { display: flex; gap: 6px; align-items: center; color: var(--meta); font-size: 12px; margin-bottom: 6px; }
+.crumbs a { color: var(--muted); } .crumbs a:hover { color: var(--fg); }
+.hrow { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+h1 { font-size: 20px; margin: 0; font-weight: 600; letter-spacing: -0.2px; }
+h2 { font-size: 14px; margin: 0 0 10px; font-weight: 600; }
+h3 { font-size: 12px; margin: 0 0 8px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+.sub { color: var(--muted); margin: 0 0 18px; }
+.actions { margin-left: auto; display: flex; gap: 8px; }
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--surface-3); }
+.btn.primary { background: var(--accent); color: var(--accent-on); border-color: transparent; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); }
+.btn.danger.solid { background: var(--danger); color: #160808; border-color: transparent; font-weight: 600; }
+.btn.ghost { background: none; border-color: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--fg); background: var(--surface-3); }
+.btn.sm { height: 24px; padding: 0 8px; font-size: 12px; }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+.icon-btn { width: 24px; height: 24px; display: inline-grid; place-items: center; border: 0; border-radius: 5px; background: none; color: var(--meta); cursor: pointer; }
+.icon-btn:hover { background: var(--surface-3); color: var(--fg); }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; }
+.card + .card { margin-top: 14px; }
+.grid > .card + .card { margin-top: 0; }
+.card + .grid, .grid + .card { margin-top: 14px; }   /* a card right above a grid of cards touched it */
+.agents { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }   /* three agents: three columns, not 2 + 1 */
+.agent-card { display: flex; flex-direction: column; }
+.agent-card > .actions-row { margin-top: auto; padding-top: 12px; }   /* every card's buttons on one line */
+.app.wizard { grid-template-columns: 1fr; }
+.app.wizard .activity, .app.wizard .side { display: none; }
+.app.wizard .main { grid-column: 1 / -1; }
+.grid { display: grid; gap: 14px; }
+.g2 { grid-template-columns: 1fr 1fr; } .g3 { grid-template-columns: repeat(3, 1fr); } .g4 { grid-template-columns: repeat(4, 1fr); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 14px; }
+.tile .k { color: var(--muted); font-size: 12px; }
+.tile .v { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .d { color: var(--meta); font-size: 12px; margin-top: 2px; }
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 10px; font-size: 11.5px; font-weight: 500; background: var(--surface-3); color: var(--fg-2); white-space: nowrap; }
+.pill.ok { background: var(--success-soft); color: var(--success); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.bad { background: var(--danger-soft); color: var(--danger); }
+.pill.acc { background: var(--accent-soft); color: var(--accent); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+td { padding: 9px 10px; border-bottom: 1px solid var(--border-soft); vertical-align: middle; }
+tr:last-child td { border-bottom: 0; }
+tr.click { cursor: pointer; } tr.click:hover td { background: var(--surface-2); }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin: 14px 0 18px; }
+.tab { padding: 8px 12px; border: 0; background: none; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; gap: 6px; align-items: center; }
+.tab:hover { color: var(--fg); }
+.tab.on { color: var(--fg); border-bottom-color: var(--accent); }
+.field { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border-soft); align-items: start; }
+.field:last-child { border-bottom: 0; }
+.field > label { font-weight: 500; padding-top: 5px; }
+.field .hint { color: var(--meta); font-size: 12px; margin-top: 4px; font-weight: 400; }
+.in { width: 100%; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); outline: none; }
+.in:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+textarea.in { height: 84px; padding: 8px 10px; resize: vertical; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.seg { display: inline-flex; width: max-content; max-width: 100%; border: 1px solid var(--border); border-radius: var(--r-sm); overflow: hidden; }   /* a grid cell stretched it into an empty box */
+.seg button { border: 0; background: var(--surface-2); padding: 0 11px; height: 28px; cursor: pointer; color: var(--muted); border-right: 1px solid var(--border); }
+.seg button:last-child { border-right: 0; }
+.seg button.on { background: var(--accent-soft); color: var(--fg); }
+.switch { position: relative; width: 32px; height: 18px; border-radius: 9px; background: var(--surface-3); border: 1px solid var(--border); cursor: pointer; flex: none; transition: background .15s; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.switch.on { background: var(--accent); border-color: transparent; }
+.switch.on::after { transform: translateX(14px); background: var(--accent-on); }
+.toggle-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border-soft); }
+.toggle-row:last-child { border-bottom: 0; }
+.toggle-row .t { flex: 1; } .toggle-row .t b { font-weight: 500; display: block; } .toggle-row .t span { color: var(--meta); font-size: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px 0 9px; border: 1px solid var(--border); border-radius: var(--r-sm); background: var(--surface-2); font-family: var(--font-mono); font-size: 12px; }
+.chip .x { border: 0; background: none; color: var(--meta); cursor: pointer; padding: 0 2px; }
+.chip.err { border-color: color-mix(in oklab, var(--danger) 50%, transparent); color: var(--danger); }
+.preview { position: sticky; top: 14px; }
+.code { background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-md); padding: 12px; font-family: var(--font-mono); font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--fg-2); overflow: auto; max-height: 62vh; }
+.code .k { color: var(--accent); } .code .add { color: var(--success); } .code .del { color: var(--danger); } .code .c { color: var(--meta); }
+.note { display: flex; gap: 10px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface-2); border: 1px solid var(--border); color: var(--fg-2); }
+.note.warn { background: var(--warn-soft); border-color: transparent; } .note.ok { background: var(--success-soft); border-color: transparent; } .note.info { background: var(--accent-soft); border-color: transparent; }
+.empty { text-align: center; padding: 56px 20px; }
+.empty .big { width: 54px; height: 54px; margin: 0 auto 14px; border-radius: 14px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.list-item { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border-soft); }
+.list-item:last-child { border-bottom: 0; }
+.list-item .grow { flex: 1; min-width: 0; }
+.muted { color: var(--muted); } .meta { color: var(--meta); } .small { font-size: 12px; }
+.agent-logo { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; font-weight: 700; font-size: 13px; flex: none; }
+.steps { display: flex; gap: 8px; margin: 8px 0 22px; }
+.step { flex: 1; display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); color: var(--muted); background: var(--surface); }
+.step .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-size: 12px; font-weight: 600; flex: none; }
+.step.on { color: var(--fg); border-color: var(--accent); } .step.on .n { background: var(--accent); color: var(--accent-on); }
+.step.done .n { background: var(--success); color: #07140d; }
+.radio-card { display: flex; gap: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--r-md); cursor: pointer; background: var(--surface-2); }
+.radio-card + .radio-card { margin-top: 6px; }
+.radio-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.radio-card .o { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--meta); margin-top: 2px; flex: none; }
+.radio-card.on .o { border: 4px solid var(--accent); }
+.spin { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: sp .7s linear infinite; display: inline-block; }
+@keyframes sp { to { transform: rotate(360deg); } }
+.bar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
+.bar > i { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+
+/* overlays */
+.scrim { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: grid; place-items: start center; padding-top: 10vh; z-index: 20; animation: fade .12s; }
+@keyframes fade { from { opacity: 0; } }
+.modal { width: min(560px, 92vw); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow); animation: pop .14s; }
+.modal.wide { width: min(780px, 94vw); }
+@keyframes pop { from { transform: translateY(6px) scale(.99); opacity: 0; } }
+.modal-h { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.modal-h h2 { margin: 0; }
+.modal-b { padding: 16px; max-height: 64vh; overflow: auto; }
+.modal-f { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--border); }
+.modal-f .left { margin-right: auto; color: var(--meta); font-size: 12px; align-self: center; }
+.palette { width: min(620px, 92vw); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; }
+.palette input { width: 100%; height: 46px; border: 0; border-bottom: 1px solid var(--border); background: none; padding: 0 16px; font-size: 14px; outline: none; }
+.palette .res { max-height: 50vh; overflow: auto; padding: 6px; }
+.palette .it { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: var(--r-sm); cursor: pointer; color: var(--fg-2); }
+.palette .it.on, .palette .it:hover { background: var(--accent-soft); color: var(--fg); }
+.palette .it .meta { margin-left: auto; font-size: 11.5px; }
+.palette .sec { padding: 8px 10px 4px; font-size: 11px; color: var(--meta); text-transform: uppercase; letter-spacing: .5px; }
+.menu { position: fixed; z-index: 30; min-width: 220px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow); padding: 4px; }
+.menu button { display: flex; width: 100%; gap: 8px; align-items: center; border: 0; background: none; padding: 7px 10px; border-radius: 5px; cursor: pointer; color: var(--fg-2); text-align: left; }
+.menu button:hover { background: var(--accent-soft); color: var(--fg); }
+.menu button.danger { color: var(--danger); }
+.menu hr { border: 0; border-top: 1px solid var(--border); margin: 4px 0; }
+.toasts { position: fixed; right: 16px; bottom: 36px; display: flex; flex-direction: column; gap: 8px; z-index: 40; }
+.toast { display: flex; gap: 10px; align-items: flex-start; min-width: 300px; max-width: 420px; padding: 11px 13px; background: var(--surface); border: 1px solid var(--border); border-left: 3px solid var(--success); border-radius: var(--r-md); box-shadow: var(--shadow); animation: pop .15s; }
+.toast.warn { border-left-color: var(--warn); } .toast.bad { border-left-color: var(--danger); }
+.toast .t b { display: block; font-weight: 600; } .toast .t span { color: var(--muted); font-size: 12px; }
+.tour { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); z-index: 15; display: flex; gap: 10px; align-items: center; padding: 8px 10px 8px 14px; background: var(--surface); border: 1px solid var(--accent); border-radius: 20px; box-shadow: var(--shadow); font-size: 12px; }
+@media (max-width: 1100px) { .split { grid-template-columns: 1fr; } .preview { position: static; } .g4 { grid-template-columns: repeat(2, 1fr); } }
+/* the page follows its OWN width (sidebars and browser zoom included), not the window's: zoomed to 150% the 360px card
+   preview squeezed the form and long paths ran under it */
+.main { container-type: inline-size; }
+@container (max-width: 1000px) { .split { grid-template-columns: 1fr; } .preview { position: static; } .g4 { grid-template-columns: repeat(2, 1fr); } }
+@container (max-width: 700px) { .field { grid-template-columns: 1fr; gap: 6px; } .page { padding: 16px 14px 40px; } .g3 { grid-template-columns: 1fr; } }
+.field .mono, .field code, .preview .code, .code { overflow-wrap: anywhere; }
+.field > div, .field .row > * { min-width: 0; }
+@media (max-width: 900px) { .app { grid-template-columns: 48px 200px 1fr; } }
+.job-out { max-height: 40vh; }
+/* one scroll area at a time: code boxes grow inside the page or the dialog, which scrolls; only a live job log and the
+   sticky card preview keep their own */
+.page .code:not(.job-out), .modal-b .code:not(.job-out) { max-height: none; }
+.page .preview .code { max-height: calc(100vh - 190px); }
+.crumb-path { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 8px; }
+.crumb-path button { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px; border-radius: 4px; font-family: var(--font-mono); font-size: 12px; }
+.crumb-path button:hover { color: var(--fg); background: var(--surface-3); }
+html, body { overflow: hidden; }
+:root { --scroll: rgba(255,255,255,0.16); --scroll-hover: rgba(255,255,255,0.3); color-scheme: dark; }
+[data-theme="light"] { --scroll: rgba(20,20,40,0.2); --scroll-hover: rgba(20,20,40,0.36); color-scheme: light; }
+* { scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-hover); }
+::-webkit-scrollbar-corner { background: transparent; }
+.app { grid-template-rows: 40px minmax(0, 1fr) 24px; }
+.app > * { min-height: 0; }
+.side { overflow: hidden; }
+.tree, .main { min-height: 0; overscroll-behavior: contain; }
+.node .chev { cursor: pointer; border-radius: 4px; height: 20px; display: inline-grid; place-items: center; }
+.node .chev:hover { background: var(--surface-3); color: var(--fg); }
+.node:focus { outline: none; }
+.node:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+.radio-card:focus { outline: none; }
+.radio-card:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.menu button:focus { outline: none; background: var(--accent-soft); color: var(--fg); }
+.btn.busy, .icon-btn.busy, .switch.busy { pointer-events: none; opacity: .75; }
+.btn.busy::before { content: ""; width: 11px; height: 11px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: sp .7s linear infinite; }
+.icon-btn.busy svg { animation: sp .7s linear infinite; }
+.switch.locked { opacity: .55; pointer-events: none; }
+.switch.busy::after { animation: pulse .5s ease-in-out infinite alternate; }
+@keyframes pulse { to { opacity: .25; } }
+.topbusy { position: fixed; left: 0; right: 0; top: 0; height: 2px; z-index: 60; background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%; background-repeat: no-repeat; animation: slide 1s linear infinite; display: none; }
+.topbusy.on { display: block; }
+@keyframes slide { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.loading { display: flex; gap: 10px; align-items: center; color: var(--muted); padding: 30px 0; justify-content: center; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <header class="titlebar">
+    <div class="brand"><span class="brand-mark"></span>odoo-agent <span class="meta" style="font-weight:400">panel</span></div>
+    <button class="search" data-act="palette" aria-label="Search or run a command"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Search folders, modules, databases, commands<kbd>Ctrl K</kbd></button>
+    <div class="health" id="health"></div>
+    <button class="icon-btn" data-act="reload" title="Read everything again" aria-label="Read everything again"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg></button>
+    <button class="icon-btn" data-act="theme" title="Light / dark" aria-label="Toggle light or dark theme"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  </header>
+  <nav class="activity" id="activity" aria-label="Sections"></nav>
+  <aside class="side" id="side"></aside>
+  <main class="main" id="main"><div class="loading"><span class="spin"></span> Reading this machine...</div></main>
+  <footer class="statusbar" id="statusbar"></footer>
+</div>
+<div class="topbusy" id="topbusy"></div>
+<div id="overlay"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+const TOKEN = "__PANEL_TOKEN__";
+const S = { data: null, dbs: {}, sel: { route: "home" }, section: "explorer", open: {}, tab: "overview", draft: null, theme: "dark", themePick: localStorage.getItem("oa-theme") || "system", palIndex: 0, defaults: {}, pythons: {} };
+const SYS = matchMedia("(prefers-color-scheme: light)");
+function applyTheme() { S.theme = S.themePick === "system" ? (SYS.matches ? "light" : "dark") : S.themePick; document.documentElement.dataset.theme = S.theme; }
+applyTheme();
+SYS.addEventListener("change", () => { if (S.themePick === "system") { applyTheme(); if (S.data) render(); } });
+const LIC = ["LGPL-3", "OPL-1", "AGPL-3", "Other proprietary"];
+const P = id => S.data.projects.find(p => p.id === id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+// the real home (sent by the panel's server): /home/<user> only missed macOS (/Users/<name>) and root
+const tilde = p => { const s = String(p || ""), h = S.data && S.data.home; return h && (s === h || s.startsWith(h + "/")) ? "~" + s.slice(h.length) : s.replace(/^\/(?:home|Users)\/[^/]+/, "~"); };
+const vers = () => Object.keys(S.data.versions).sort((a, b) => a - b);
+// the versions with a checkout here: a project whose version is unknown ("?") or docker-only has none to choose,
+// and the wizard asked for one and then failed its Apply on the empty source
+const srcVers = () => vers().filter(v => S.data.versions[v].candidates.length);
+
+let BUSY = 0;
+const busyBar = d => { BUSY += d; document.getElementById("topbusy").classList.toggle("on", BUSY > 0); };
+async function api(path, body) {
+  busyBar(1);
+  try { return await api0(path, body); } finally { busyBar(-1); }
+}
+async function api0(path, body) {
+  let r;
+  try {
+    r = await fetch("/api/" + path, body === undefined ? { headers: { "X-Panel-Token": TOKEN } } :
+      { method: "POST", headers: { "X-Panel-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  } catch (e) {          // no server answers (the panel was stopped): a Run sat on "Starting..." for ever
+    const msg = "the panel stopped: start it again with odoo-agent panel, then reload this page";
+    panelDown(msg); const err = new Error(msg); err.shown = true; throw err;
+  }
+  const j = await r.json().catch(() => ({ error: "the panel stopped (start it again: odoo-agent panel)" }));
+  if (!r.ok || j.error) { toast("Not done", j.error || r.statusText, "bad"); const err = new Error(j.error); err.shown = true; throw err; }
+  return j;
+}
+// the server is gone: one banner that stays (a toast per failed call stacked up 14 errors), and an error the panel
+// already showed is not reported again as an uncaught one in the console
+function panelDown(msg) {
+  if (document.getElementById("downbar")) return;
+  const bar = document.createElement("div");
+  bar.id = "downbar"; bar.className = "note warn"; bar.setAttribute("role", "alert");
+  bar.style.cssText = "position:fixed;top:48px;left:50%;transform:translateX(-50%);z-index:1000;max-width:min(640px,92vw);box-shadow:0 6px 24px rgba(0,0,0,.35)";
+  bar.innerHTML = `<span>${ic("warn")}</span><div class="grow">${esc(msg)}</div><button class="btn sm" onclick="location.reload()">Reload</button>`;
+  document.body.appendChild(bar);
+}
+window.addEventListener("unhandledrejection", e => { if (e.reason && e.reason.shown) e.preventDefault(); });
+async function load(keep, fresh) {
+  S.data = await api(fresh ? "state?fresh=1" : "state");
+  if (!keep) for (const v of vers()) if (S.open[v] === undefined) S.open[v] = true;
+  if (!keep && S.data.firstRun && !location.hash.slice(1) && !sessionStorage.getItem("oa-wiz-skip")) S.sel = { route: "setup" };
+  render();
+}
+async function loadDbs(v, fresh) {
+  S.dbs[v] = "loading"; render();
+  S.dbs[v] = await api(`dbs?v=${v}${fresh ? "&fresh=1" : ""}`).catch(() => []);
+  render();
+}
+
+// ── icons ───────────────────────────────────────────────────────────────
+const I = {
+  files: '<path d="M4 4h6l2 2h8v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/>', db: '<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+  agents: '<rect x="4" y="7" width="16" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>', versions: '<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',
+  home: '<path d="m3 11 9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>', chev: '<path d="m9 6 6 6-6 6"/>', folder: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
+  cube: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/>', plus: '<path d="M12 5v14M5 12h14"/>', dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  check: '<path d="m5 12 5 5 9-11"/>', pointer: '<path d="M5 3l14 7-6 2-2 6z"/><path d="m13 13 5 5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', refresh: '<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>', play: '<path d="M7 5v14l11-7z"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a1 1 0 0 1 1-1h10"/>', shield: '<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/>', card: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', power: '<path d="M12 3v9M6.3 6.3a8 8 0 1 0 11.4 0"/>', bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', term: '<path d="m5 8 4 4-4 4M12 16h7"/>',
+  warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17h.01"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>', git: '<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="9" r="2"/><path d="M6 8v8M18 11c0 4-6 3-10 6"/>', up: '<path d="m6 15 6-6 6 6"/>',
+};
+const ic = (n, s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+
+// ── routing ─────────────────────────────────────────────────────────────
+function go(route, extra = {}) { S.sel = { route, ...extra }; S.tab = extra.tab || (route === "project" ? "overview" : S.tab); history.replaceState(null, "", `?t=${TOKEN}#` + [route, extra.id, extra.mod].filter(Boolean).join("/")); render(); document.getElementById("main").scrollTop = 0; }
+
+// ── shell ───────────────────────────────────────────────────────────────
+function renderShell() {
+  const m = S.data.machine;
+  document.getElementById("health").innerHTML =
+    `<span class="pill ${m.postgres.ok ? "ok" : "bad"}" title="PostgreSQL ${esc(m.postgres.version)}, ${m.postgres.dbs} databases">${ic("db", 12)} Postgres</span>` +
+    `<span class="pill ${m.python ? "ok" : "bad"}" title="${esc(m.python)}">Python</span>` +
+    `<span class="pill ${m.chrome.ok ? "ok" : "warn"}" title="${esc(m.chrome.path || "no Chrome")}">Chrome</span>`;
+  const needs = S.data.projects.some(p => !p.card && p.agentOn);
+  const acts = [["explorer", "files", "Projects", needs], ["databases", "db", "Databases"], ["agents", "agents", "AI agents", !S.data.onPath], ["versions", "versions", "Odoo versions"], ["picker", "pointer", "Odoo Lens"]];
+  document.getElementById("activity").innerHTML = acts.map(([k, i, t, dot]) =>
+    `<button class="act ${S.section === k ? "on" : ""}" data-section="${k}" title="${t}" aria-label="${t}">${ic(i, 20)}${dot ? '<span class="dot"></span>' : ""}</button>`).join("") +
+    `<div class="act-spacer"></div><button class="act ${S.section === "settings" ? "on" : ""}" data-section="settings" title="Settings" aria-label="Settings">${ic("gear", 20)}</button>`;
+  renderSide(); renderStatus();
+  requestAnimationFrame(() => document.querySelector("#side .node.sel")?.scrollIntoView({ block: "nearest" }));
+}
+function node({ depth, chev, open, icon, label, act, sel, tail = "", ctx = "", tog = "" }) {
+  return `<div class="node ${open ? "open" : ""} ${sel ? "sel" : ""}" role="treeitem" tabindex="0" data-act="${esc(act)}" ${tog ? `data-key="${esc(tog)}" aria-expanded="${!!open}"` : ""} ${ctx ? `data-ctxmenu="${esc(ctx)}"` : ""} style="padding-left:${8 + depth * 16}px">` +
+    (chev ? `<span class="chev" data-tog="${esc(tog)}" title="${open ? "Close" : "Open"}">${ic("chev", 13)}</span>` : `<span style="width:14px;flex:none"></span>`) +
+    (icon ? `<span style="color:var(--meta);display:flex">${ic(icon, 14)}</span>` : "") + `<span class="label">${label}</span><span class="tail">${tail}</span></div>`;
+}
+function renderSide() {
+  const el = document.getElementById("side");
+  if (S.section === "explorer") {
+    let h = `<div class="side-head"><span class="grow">Projects</span><button class="icon-btn" data-act="folder-pick:project" title="Add an existing folder" aria-label="Add an existing folder">${ic("folder")}</button><button class="icon-btn" data-act="new-folder" title="New folder" aria-label="New folder">${ic("plus")}</button><button class="icon-btn" data-act="reload" title="Read again" aria-label="Read again">${ic("refresh")}</button></div><div class="tree" role="tree">`;
+    h += node({ depth: 0, label: "Overview", icon: "home", act: "go-home", sel: S.sel.route === "home" });
+    for (const v of vers()) {
+      const ver = S.data.versions[v], ps = S.data.projects.filter(p => p.v == v);
+      h += node({ depth: 0, chev: true, open: S.open[v], label: `<span class="group-label">Odoo ${v}</span> <span class="meta small">${ver.ent ? "enterprise" : "community"}</span>`, act: `version:${v}`, tog: v, sel: S.sel.route === "version" && S.sel.id == v, tail: `<span class="meta small">${ps.length}</span><span class="hov"><button class="icon-btn" data-act="new-folder:${v}" title="New folder in Odoo ${v}" aria-label="New folder">${ic("plus", 13)}</button></span>`, ctx: `version:${v}` });
+      if (!S.open[v]) continue;
+      // two folders of one version with the same name (a portal folder twice) looked the same: the parent folder tells them apart
+      const twice = new Set(ps.map(p => p.name).filter((n, i, a) => a.indexOf(n) !== i));
+      for (const p of ps) {
+        const st = !p.agentOn ? "s-off" : p.card ? "s-ok" : "s-warn";
+        const label = esc(p.name) + (twice.has(p.name) ? ` <span class="meta small">${esc(p.path.split("/").slice(-2, -1)[0] || "")}</span>` : "");
+        h += node({ depth: 1, chev: p.modules.length > 0, open: S.open[p.id], icon: "folder", label, act: `project:${p.id}`, tog: p.id, sel: (S.sel.route === "project" || S.sel.route === "module") && S.sel.id === p.id && S.sel.route === "project", tail: `<span class="status ${st}" title="${!p.agentOn ? "odoo-agent off here" : p.card ? "set up" : "needs setup"}"></span><span class="hov"><button class="icon-btn" data-ctx="project:${p.id}" title="More" aria-label="More actions">${ic("dots", 13)}</button></span>`, ctx: `project:${p.id}` });
+        if (S.open[p.id]) for (const m of p.modules) h += node({ depth: 2, icon: "cube", label: esc(m), act: `module:${p.id}:${m}`, sel: S.sel.route === "module" && S.sel.id === p.id && S.sel.mod === m, ctx: `module:${p.id}:${m}` });
+      }
+      if (!ps.length) h += `<div class="node" style="padding-left:40px;cursor:default"><span class="meta small">no project folder</span></div>`;
+    }
+    el.innerHTML = h + `</div><div style="padding:10px 12px;border-top:1px solid var(--border)" class="small meta">Folders and modules only. Files open in your editor.</div>`;
+  } else {
+    const titles = { databases: "Databases", agents: "AI agents", versions: "Odoo versions", picker: "Odoo Lens", settings: "Settings" };
+    const items = {
+      databases: vers().map(v => [`dbs:${v}`, `Odoo ${v}`, Array.isArray(S.dbs[v]) ? S.dbs[v].length : ""]),
+      agents: S.data.agents.map(a => [`agent:${a.id}`, a.name, a.found ? "" : "not found"]),
+      versions: vers().map(v => [`version:${v}`, `Odoo ${v}`, S.data.versions[v].candidates.length + " found"]),
+      settings: [["settings", "General"], ["settings:remove", "Remove odoo-agent"]],
+      picker: [["picker", "Odoo Lens"]],
+    }[S.section];
+    el.innerHTML = `<div class="side-head"><span class="grow">${titles[S.section]}</span></div><div class="tree">` +
+      items.map(([act, label, tail]) => node({ depth: 0, label: esc(label), act, tail: `<span>${tail ?? ""}</span>` })).join("") + `</div>`;
+  }
+}
+function renderStatus() {
+  const p = (S.sel.route === "project" || S.sel.route === "module") && P(S.sel.id);
+  const on = S.data.agents.filter(a => a.items.tools);
+  document.getElementById("statusbar").innerHTML =
+    (p ? `<span>${ic("folder", 12)} ${esc(p.name)} (Odoo ${p.v})</span><span>${ic("db", 12)} ${esc(p.head.db && p.head.db !== "?" ? p.head.db : "no database")}</span><span>${p.card ? "card " + esc(p.card) : "no card"}</span>`
+       : `<span>odoo-agent ${esc(S.data.machine.tool)}</span><span>${S.data.projects.length} project folders</span><span>cards in ${esc(S.data.machine.cards)}</span>`) +
+    `<span class="sp"></span>` + (on.length ? on.map(a => `<button data-act="agent:${a.id}">${ic("check", 11)} ${a.name}</button>`).join("") : `<button data-act="agents">${ic("warn", 11)} no agent connected</button>`);
+}
+
+// ── pages ───────────────────────────────────────────────────────────────
+function render() {
+  if (!S.data) return;
+  // a switch or button pressed with the keyboard keeps the focus across the re-render
+  const ae = document.activeElement, kept = ae && ae.closest && ae.closest("#main") && ["data-sw", "data-list", "data-set", "data-wiz-item", "data-tab", "data-act"].find(k => ae.hasAttribute(k));
+  const again = kept && `#main [${kept}="${CSS.escape(ae.getAttribute(kept))}"]`;
+  renderShell();
+  document.getElementById("app").classList.toggle("wizard", S.sel.route === "setup");
+  const m = document.getElementById("main");
+  m.innerHTML = ({ setup: pWizard, home: pHome, version: pVersion, project: pProject, module: pModule, databases: pDatabases, agents: pAgents, agent: pAgent, versions: pVersions, picker: pPicker, settings: pSettings }[S.sel.route] || pHome)();
+  bindForms();
+  if (again) document.querySelector(again)?.focus();
+}
+function crumbs(...parts) { return `<div class="crumbs">${parts.map(([t, a]) => a ? `<a href="#" data-act="${esc(a)}">${esc(t)}</a>` : `<span>${esc(t)}</span>`).join(`<span>/</span>`)}</div>`; }
+
+function pHome() {
+  const D = S.data, need = D.projects.filter(p => !p.card && p.agentOn);
+  const conn = D.agents.filter(a => a.items.tools), loose = D.agents.filter(a => a.found && !a.items.tools);
+  const tiles = [["Project folders", D.projects.length, `${D.projects.filter(p => p.card).length} with a card, ${D.projects.filter(p => !p.card).length} without`], ["Odoo versions", vers().length, vers().join(", ")], ["Databases", D.machine.postgres.dbs, `PostgreSQL ${esc(D.machine.postgres.version)}`], ["AI agents", conn.length + " of " + D.agents.filter(a => a.found).length, conn.map(a => a.name).join(", ") || "none connected"]];
+  return `<div class="page">
+    <div class="hrow"><h1>Overview</h1><div class="actions"><button class="btn" data-act="setup">${ic("bolt")} Run setup again</button><button class="btn" data-act="folder-pick:project">${ic("folder")} Add an existing folder</button><button class="btn primary" data-act="new-folder">${ic("plus")} New project folder</button></div></div>
+    <p class="sub">Everything odoo-agent knows about this machine, and what still needs a decision.</p>
+    <div class="grid g4">${tiles.map(([k, v, d]) => `<div class="tile"><div class="k">${k}</div><div class="v">${v}</div><div class="d">${d}</div></div>`).join("")}</div>
+    <div class="card" style="margin-top:14px"><h2>Needs your decision</h2>
+      ${!D.onPath ? `<div class="list-item"><span class="status s-bad"></span><div class="grow"><b>The odoo-agent commands are not on your PATH</b><div class="small muted">The agents cannot call odoo-agent. Setup puts links in ~/.local/bin.</div></div><button class="btn sm primary" data-act="setup">Set up</button></div>` : ""}
+      ${loose.map(a => `<div class="list-item"><span class="status s-warn"></span><div class="grow"><b>${a.name} is installed but not connected</b><div class="small muted">Add the look-up tools.</div></div><button class="btn sm" data-act="agent:${a.id}">Open</button></div>`).join("")}
+      ${need.slice(0, 6).map(p => `<div class="list-item"><span class="status s-warn"></span><div class="grow"><b>${esc(p.name)}</b> <span class="meta">Odoo ${p.v}</span><div class="small muted">No project card: the agent does not know its database, addons or rules.</div></div><button class="btn sm primary" data-act="project:${p.id}">Set up</button></div>`).join("")}
+      ${need.length > 6 ? `<div class="small meta" style="padding-top:8px">and ${need.length - 6} more folders without a card (yellow dots on the left)</div>` : ""}
+      ${D.onPath && !loose.length && !need.length ? `<div class="muted">Nothing. Everything is set up.</div>` : ""}
+    </div>
+    <div class="card" style="margin-top:14px"><h2>This machine</h2><table><tr><th>What</th><th>Found</th><th>Used for</th><th></th></tr>
+      <tr><td>Python with Odoo's packages</td><td class="mono">${esc(D.machine.python || "not found")}</td><td class="muted">try, test, screens</td><td class="num"><span class="pill ${D.machine.python ? "ok" : "bad"}">${D.machine.python ? "ok" : "missing"}</span></td></tr>
+      <tr><td>PostgreSQL</td><td class="mono">${esc(D.machine.postgres.version)}, ${D.machine.postgres.dbs} databases</td><td class="muted">project databases, installed modules</td><td class="num"><span class="pill ${D.machine.postgres.ok ? "ok" : "bad"}">${D.machine.postgres.ok ? "ok" : "not running"}</span></td></tr>
+      <tr><td>Chrome</td><td class="mono">${esc(D.machine.chrome.path || "not found")}</td><td class="muted">screens and screenshots (Odoo's own browser tests)</td><td class="num"><span class="pill ${D.machine.chrome.ok ? "ok" : "warn"}">${D.machine.chrome.ok ? "ok" : "missing"}</span></td></tr>
+      <tr><td>odoo-agent</td><td class="mono">${esc(D.machine.repo)}, ${esc(D.machine.tool)}</td><td class="muted">project cards in ${esc(D.machine.cards)}</td><td class="num"><span class="pill ${D.onPath ? "ok" : "warn"}">${D.onPath ? "on PATH" : "not on PATH"}</span></td></tr></table></div></div>`;
+}
+
+function pVersion() {
+  const v = S.sel.id, ver = S.data.versions[v], ps = S.data.projects.filter(p => p.v == v);
+  return `<div class="page">${crumbs(["Projects", "go-home"], ["Odoo " + v])}
+    <div class="hrow"><h1>Odoo ${v}</h1><span class="pill">${ver.ent ? "enterprise" : "community"}</span><div class="actions"><button class="btn" data-act="version-page:${v}">Checkout and enterprise</button><button class="btn primary" data-act="new-folder:${v}">${ic("plus")} New folder</button></div></div>
+    <p class="sub ${ver.chosen ? "mono" : ""}">${ver.chosen ? esc(tilde(ver.chosen)) : `No Odoo ${v} checkout found on this machine. <a href="#" data-act="folder-pick:checkout">Add a checkout</a> so look-ups and checks work here.`}</p>
+    <div class="grid g2"><div class="tile"><div class="k">Project folders</div><div class="v">${ps.length}</div></div><div class="tile"><div class="k">Enterprise folder</div><div class="v mono" style="font-size:13px;margin-top:8px">${esc(tilde(ver.ent) || "none")}</div></div></div>
+    <div class="card" style="margin-top:14px"><h2>Project folders</h2><table><tr><th>Folder</th><th>Git</th><th class="num">Modules</th><th>Database</th><th>odoo-agent</th></tr>
+    ${ps.map(p => `<tr class="click" data-act="project:${p.id}"><td><b>${esc(p.name)}</b></td><td class="muted small">${esc(p.git)}</td><td class="num">${p.modules.length}</td><td class="mono">${p.head.db && p.head.db !== "?" ? esc(p.head.db) : '<span class="meta">not chosen</span>'}</td><td>${!p.agentOn ? '<span class="pill">off</span>' : p.card ? '<span class="pill ok">set up</span>' : '<span class="pill warn">needs setup</span>'}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No project folder yet.</td></tr>`}</table></div></div>`;
+}
+
+function pProject() {
+  const p = P(S.sel.id); if (!p) return pHome();
+  const head = `<div class="page">${crumbs(["Odoo " + p.v, "version:" + p.v], [p.name])}
+    <div class="hrow"><h1>${esc(p.name)}</h1>${!p.agentOn ? '<span class="pill">odoo-agent off</span>' : p.card ? '<span class="pill ok">set up</span>' : '<span class="pill warn">needs setup</span>'}
+    <div class="actions"><button class="btn ghost" data-copy="cd ${esc(p.path)}">${ic("term")} Copy cd</button><button class="btn" data-ctx="project:${p.id}" aria-label="More">${ic("dots")}</button>${p.card ? `<button class="btn primary" data-act="new-module:${p.id}">${ic("plus")} New module</button>` : ""}</div></div>
+    <p class="sub"><span class="mono">${esc(tilde(p.path))}</span> <span class="meta">·</span> ${ic("git", 12)} ${esc(p.git)}</p>`;
+  if (!p.agentOn) return head + `<div class="card empty"><div class="big">${ic("power", 24)}</div><h2>odoo-agent is off in this folder</h2><p class="muted" style="max-width:480px;margin:0 auto 16px">The agents work here without odoo-agent: no look-up tools, no checks. Other folders are not affected. The card stays.</p><button class="btn primary" data-act="agent-on:${p.id}">Turn odoo-agent on here</button></div></div>`;
+  if (!p.card) return head + `<div class="note info" style="margin-bottom:16px"><span>${ic("info")}</span><div><b>This folder has no project card yet.</b> The card tells the agent which database, addons path, python and rules belong to this project. Most of it is guessed below; choose the database and save.</div></div>` + tCard(p, true) + `</div>`;
+  const tabs = [["overview", "Overview", "home"], ["card", "Project card", "card"], ["perm", "Permissions", "shield"], ["file", "Card file", "files"]];
+  return head + `<div class="tabs" role="tablist">${tabs.map(([k, t, i]) => `<button class="tab ${S.tab === k ? "on" : ""}" role="tab" data-tab="${k}">${ic(i, 13)} ${t}</button>`).join("")}</div>` +
+    ({ overview: tOverview, card: p => tCard(p), perm: tPerm, file: tFile }[S.tab])(p) + `</div>`;
+}
+function testsLabel(h) { return h.tests === "no" ? ["checks only", "no test files; try and the screens"] : h.tests === "ask" ? ["ask", "the interview asks per module"] : ["test files", h.test_kinds ? h.test_kinds.replace(/,/g, ", ") : "TransactionCase tests"]; }
+function tOverview(p) {
+  const h = p.head, [tl, td] = testsLabel(h), src = S.data.versions[p.v] ? S.data.versions[p.v].chosen : "";
+  return `<div class="grid g3"><div class="tile"><div class="k">Database</div><div class="v mono" style="font-size:16px">${esc(h.db || "none")}</div><div class="d">port ${esc(h.port || "8069")}</div></div><div class="tile"><div class="k">Modules in this folder</div><div class="v">${p.modules.length}</div><div class="d">${h.depends === "enterprise" ? "may depend on enterprise" : h.depends ? "community only depends" : "depends: not limited"}</div></div><div class="tile"><div class="k">Tests</div><div class="v" style="font-size:16px">${tl}</div><div class="d">${esc(td)}</div></div></div>
+  <div class="grid g2" style="margin-top:14px"><div class="card"><h2>Modules</h2>${p.modules.map(m => `<div class="list-item" style="cursor:pointer" data-act="module:${p.id}:${m}"><span style="color:var(--meta)">${ic("cube")}</span><div class="grow"><b class="mono">${esc(m)}</b></div><span class="meta">${ic("chev", 13)}</span></div>`).join("") || `<p class="muted">No module yet.</p><button class="btn sm primary" data-act="new-module:${p.id}">${ic("plus", 12)} New module</button>`}</div>
+  <div class="card"><h2>Run it</h2><div class="code">${esc(runLine(p, src))}</div><div class="row" style="margin-top:10px"><button class="btn sm" data-copy="${esc(runLine(p, src))}">${ic("copy", 13)} Copy</button></div>
+  <h2 style="margin-top:18px">Agents</h2>${S.data.agents.filter(a => a.found).map(a => `<div class="list-item"><span class="agent-logo" style="background:${a.color}22;color:${a.color};width:26px;height:26px;font-size:11px">${a.logo}</span><div class="grow">${a.name}</div>${a.items.tools ? '<span class="pill ok">on</span>' : '<span class="pill">not connected</span>'}</div>`).join("")}</div></div>`;
+}
+// a shell word: quoted when it holds a space or another special character; a leading ~/ stays outside the quotes
+function shq(s) { s = String(s); if (/^[\w@%+=:,./~-]*$/.test(s) && s) return s; const t = s.startsWith("~/") ? "~/" : ""; return t + "'" + s.slice(t.length).replace(/'/g, `'"'"'`) + "'"; }
+function runLine(p, src) { const h = p.head; return `cd ${shq(tilde(src))} && ./odoo-bin ${shq("--addons=" + (h.addons || "addons"))} -d ${shq(h.db || "?")} -p ${shq(h.port || 8069)}`; }
+function tFile(p) { return `<div class="card"><div class="row" style="margin-bottom:10px"><span class="mono small grow">${esc(S.data.machine.cards)}/${esc(p.card)}</span><button class="btn sm" data-copy="${esc(S.data.machine.cards + "/" + p.card)}">${ic("copy", 12)} Copy path</button></div><div class="code" id="cardfile">reading...</div><p class="small meta">The panel, init and setup all write this file. Edit it by hand if you like; the panel reads it back.</p></div>`; }
+
+function draftFor(p) {
+  if (S.draft && S.draft.id === p.id) return S.draft;
+  const h = Object.assign({}, S.defaults[p.id] ? S.defaults[p.id].head : {}, p.card ? p.head : {});
+  const ent = S.data.versions[p.v] && S.data.versions[p.v].ent, entName = ent ? ent.split("/").pop() : "";
+  const parts = (h.addons || "").split(",").map(x => x.trim()).filter(Boolean);
+  const custom = parts.filter(x => x !== "odoo/addons" && x !== "addons" && x !== entName && x.replace(/\/$/, "") !== ent);
+  const kinds = (h.test_kinds || "python,hoot,tour").split(",").map(x => x.trim());
+  // a key the card lacks shows what the tools do without it (depends not limited, test_db ask, history none);
+  // a new card starts from the suggested values
+  S.draft = { id: p.id, db: h.db || "?", newdb: { name: p.name.toLowerCase().replace(/\W+/g, "_") + "_" + p.v, demo: false, ent: !!ent, module: "", deps: "base" },
+    ent: parts.length ? parts.some(x => x === entName || x.replace(/\/$/, "") === ent) : !!ent, custom: custom.length ? custom : [rel(p.path, p.v)], port: h.port || "8069", python: h.python || "", author: h.author || "", website: h.website || "", license: h.license || "LGPL-3",
+    edition: h.depends === "enterprise" || (p.card && !h.depends) ? "enterprise" : "community", testMode: h.tests === "no" ? "check" : h.tests === "ask" ? "ask" : "files",
+    kinds: { python: kinds.includes("python"), hoot: kinds.includes("hoot"), tour: kinds.includes("tour") }, browser: h.browser_tests || "ask",
+    rules: p.rules || "", projectRules: !!h.rules && h.rules !== "off", rulesList: h.rules || "", history: h.history || (p.inGit ? "" : p.card ? "none" : "private"), from: p.card ? "the card" : (S.defaults[p.id] ? "odoo-agent init's guess" : null),
+    allow: h.allow ? h.allow.split(",").map(x => x.trim()).filter(x => x !== "none") : ["server", "upgrade", "copies", "testdata"],
+    db_user: h.db_user || "", db_password: h.db_password || "", db_host: h.db_host || "", db_port: h.db_port || "" };
+  return S.draft;
+}
+function rel(path, v) { const src = S.data.versions[v] ? S.data.versions[v].chosen : ""; return src && path.startsWith(src + "/") ? path.slice(src.length + 1) : path; }
+function addonsList(p) { const d = draftFor(p), ent = S.data.versions[p.v] && S.data.versions[p.v].ent; return ["addons"].concat(d.ent && ent ? [rel(ent, p.v)] : [], d.custom); }
+function cardFields(p) {
+  const d = draftFor(p), ver = S.data.versions[p.v] || {}, dbo = (Array.isArray(S.dbs[p.v]) ? S.dbs[p.v] : []).find(x => x.name === d.db);
+  const fromNote = S.defaults[p.id] && S.defaults[p.id].from;
+  return `
+  <div class="field"><label>Database<div class="hint">The one this project runs on. Choosing it also fills the addons path from the command that started it.</div></label><div>
+    ${d.db === "?" ? `<div class="note"><span>${ic("db")}</span><div class="grow">No database chosen yet. Pick one from PostgreSQL, or make a new one.</div><button class="btn sm primary" data-act="pick-db:${p.id}">Choose database</button></div>`
+      : d.db === "NEW" ? `<div class="row"><span class="pill acc">new</span><b class="mono">${esc(d.newdb.name)}</b><button class="btn sm ghost" data-act="pick-db:${p.id}">Change</button></div>`
+      : `<div class="row"><b class="mono">${esc(d.db)}</b>${dbo ? `<span class="small muted">${dbo.mods} modules installed, ${esc(dbo.size)}</span>${dbo.ent ? '<span class="pill">enterprise installed</span>' : ""}` : ""}<button class="btn sm ghost" data-act="pick-db:${p.id}">Change</button></div>`}
+    ${d.db === "NEW" ? `<div class="card" style="margin-top:10px;background:var(--surface-2)">
+      <div class="row" style="margin-bottom:8px"><span style="width:150px" class="muted">Name</span><input class="in mono" style="max-width:260px" data-bind="newdb.name" value="${esc(d.newdb.name)}"></div>
+      <div class="row" style="margin-bottom:8px"><span style="width:150px" class="muted">Demo data</span><span class="switch ${d.newdb.demo ? "on" : ""}" data-sw="newdb.demo" role="switch" aria-checked="${d.newdb.demo}"></span><span class="small meta">sample records to click through</span></div>
+      <div class="row" style="margin-bottom:8px"><span style="width:150px" class="muted">Install enterprise</span>${ver.ent ? `<span class="switch ${d.newdb.ent ? "on" : ""}" data-sw="newdb.ent" role="switch"></span>` : `<span class="small meta">no enterprise folder for Odoo ${p.v}</span>`}</div>
+      <div class="row" style="margin-bottom:8px"><span style="width:150px" class="muted">First module</span><input class="in mono" style="max-width:260px" placeholder="technical name, optional" data-bind="newdb.module" value="${esc(d.newdb.module)}"></div>
+      <div class="row"><span style="width:150px" class="muted">Depends on</span><input class="in mono" style="max-width:260px" data-bind="newdb.deps" value="${esc(d.newdb.deps)}"></div>
+      <div class="small meta" style="margin-top:8px">Created when you save: Odoo ${p.v}, installs base${d.newdb.module ? " and creates " + esc(d.newdb.module) : ""}. About 1 to 3 minutes.</div></div>` : ""}
+  </div></div>
+  <div class="field"><label>Addons path<div class="hint">${d.from ? "Filled from " + esc(d.from) + "." : "Filled when you choose a database, or set by hand."}</div></label><div>
+    <div class="list-item" style="padding-top:2px"><span class="pill">Odoo</span><div class="grow"><span class="small">Built in</span><div class="small meta">Odoo always loads its own modules (base and the apps) itself. Nothing to set.</div></div><span class="meta">${ic("shield", 13)}</span></div>
+    <div class="list-item"><span class="pill">Enterprise</span><div class="grow">${ver.ent ? `<span class="mono small">${esc(tilde(ver.ent))}</span><div class="small meta">From Odoo versions. ${d.ent ? "Loaded." : "Not loaded: enterprise modules are unknown to this project."}</div>` : `<span class="small muted">No enterprise folder for Odoo ${p.v}.</span> <a href="#" data-act="version-page:${p.v}">Set one</a>`}</div>${ver.ent ? `<span class="switch ${d.ent ? "on" : ""}" data-sw="ent" role="switch" aria-label="Load enterprise"></span>` : ""}</div>
+    <div class="list-item" style="align-items:flex-start"><span class="pill acc">Custom</span><div class="grow"><div class="chips">${d.custom.map((a, i) => `<span class="chip">${ic("folder", 12)} ${esc(a)}<button class="x" data-rm-addon="${i}" aria-label="Remove ${esc(a)}">${ic("x", 11)}</button></span>`).join("")}<button class="btn sm" data-act="folder-pick:add:${p.id}">${ic("plus", 12)} Add folder</button></div><div class="small meta" style="margin-top:6px">Your module folders, in order. Order matters when two folders hold the same module.</div></div></div>
+  </div></div>
+  <div class="field"><label>New modules may depend on<div class="hint">The database can run enterprise while your modules stay community.</div></label><div>
+    <div class="seg"><button class="${d.edition === "community" ? "on" : ""}" data-set="edition=community">Community only</button><button class="${d.edition === "enterprise" ? "on" : ""}" data-set="edition=enterprise">Enterprise too</button></div>
+    <div class="hint">${d.edition === "community" ? "The agent never puts an enterprise module in depends, and odoo-check refuses one." : "The agent may depend on enterprise modules. The module then installs only where enterprise is."}</div></div></div>
+  <div class="field"><label>Port</label><div class="row"><input class="in mono" style="max-width:110px" data-bind="port" value="${esc(d.port)}"></div></div>
+  <div class="field"><label>Database login<div class="hint">Empty: this machine's default PostgreSQL login. Set it when the database belongs to another login; install, tests, try and look-ups then use it.</div></label><div class="grid" style="gap:8px">
+    <div class="row"><span style="width:70px" class="muted">User</span><input class="in mono" style="max-width:220px" data-bind="db_user" value="${esc(d.db_user)}" autocomplete="off"></div>
+    <div class="row"><span style="width:70px" class="muted">Password</span><input class="in mono" type="password" style="max-width:220px" data-bind="db_password" value="${esc(d.db_password)}" autocomplete="new-password"></div>
+    <div class="row"><span style="width:70px" class="muted">Host</span><input class="in mono" style="max-width:220px" placeholder="local socket" data-bind="db_host" value="${esc(d.db_host)}"><span style="width:40px;text-align:right" class="muted">Port</span><input class="in mono" style="max-width:90px" placeholder="5432" data-bind="db_port" value="${esc(d.db_port)}"></div></div></div>
+  <div class="field"><label>Python<div class="hint">Must have Odoo's packages: runs try and test.</div></label><div class="row" style="flex-wrap:wrap"><select class="in mono" style="max-width:420px;min-width:0;flex:1" data-bind="python" aria-label="Python">${pyOptions(p, d)}</select><button class="btn sm" data-act="py-browse:${p.id}">${ic("folder", 13)} Browse</button></div></div>
+  <div class="field"><label>Module identity<div class="hint">Every new module's manifest uses these. Never "Odoo S.A.".</div></label><div class="grid" style="gap:8px">
+    <div class="row"><span style="width:70px" class="muted">Author</span><input class="in" style="max-width:300px" data-bind="author" value="${esc(d.author)}">${fromNote && fromNote.author ? `<span class="small meta">${esc(fromNote.author)}</span>` : ""}</div>
+    <div class="row"><span style="width:70px" class="muted">Website</span><input class="in" style="max-width:300px" data-bind="website" value="${esc(d.website)}"></div>
+    <div class="row"><span style="width:70px" class="muted">License</span><div class="seg">${LIC.map(l => `<button class="${d.license === l ? "on" : ""}" data-set="license=${l}">${l}</button>`).join("")}</div></div></div></div>
+  <div class="field"><label>Tests<div class="hint">How the agent proves a module works.</div></label><div>
+    <div class="radio-card ${d.testMode === "check" ? "on" : ""}" data-set="testMode=check"><span class="o"></span><div class="grow"><b>Check everything, no test files</b><div class="small muted">Nothing is added to tests/. Before it says done, the agent runs <code>odoo-agent try</code> (installs on the project database and clicks every view, button, scheduled job and portal page) and opens the screens, plus the module's existing tests.</div></div></div>
+    <div class="radio-card ${d.testMode === "files" ? "on" : ""}" data-set="testMode=files"><span class="o"></span><div class="grow"><b>Write test files, like Odoo's own</b><div class="small muted">Shaped like core's, run once to prove they pass. Only the kinds the module needs${d.testMode === "files" ? ":" : " (Python, JS unit tests, tours)."}</div>
+      ${d.testMode === "files" ? `<div style="margin-top:6px">${[["python", "Python tests", "TransactionCase for the logic, HttpCase for routes and the portal"], ["hoot", "JS unit tests (hoot)", "for JS components and fields, in static/tests/, like web's own"], ["tour", "Tours", "click-through flows: a JS tour plus the HttpCase that runs it"]].map(([k, t, h]) => `<div class="toggle-row" style="padding:6px 0"><span class="switch ${d.kinds[k] ? "on" : ""}" data-sw="kinds.${k}" role="switch"></span><div class="t"><b>${t}</b><span>${h}</span></div></div>`).join("")}</div>` : ""}</div></div>
+    <div class="radio-card ${d.testMode === "ask" ? "on" : ""}" data-set="testMode=ask"><span class="o"></span><div><b>Ask for each module</b><div class="small muted">The new-module interview asks which of the two.</div></div></div>
+    <div class="row"><span style="width:120px" class="muted">Browser tests</span><div class="seg">${["ask", "always", "never"].map(k => `<button class="${d.browser === k ? "on" : ""}" data-set="browser=${k}">${k}</button>`).join("")}</div><span class="small meta">screens and tours open Chrome</span></div></div></div>
+  ${p.inGit ? "" : `<div class="field"><label>Change history<div class="hint">This folder has no git. The checks look at what changed; without a history they read whole files.</div></label><div>
+    <div class="radio-card ${d.history === "private" ? "on" : ""}" tabindex="0" data-set="history=private"><span class="o"></span><div class="grow"><b>Private history</b><div class="small muted">odoo-agent keeps its own record of this folder in ~/.cache/odoo-agent (nothing is written in the folder, nothing is committed): the checks see what changed in each session, like in a git repository.</div></div></div>
+    <div class="radio-card ${d.history === "none" ? "on" : ""}" tabindex="0" data-set="history=none"><span class="o"></span><div class="grow"><b>None</b><div class="small muted">The checks read every file in full (more warnings on old code), and "what changed" is not available.</div></div></div></div></div>`}
+  <div class="field"><label>House rules<div class="hint">Plain words the agent reads before working here.</div></label><div><textarea class="in" data-bind="rules" placeholder="e.g. every change needs a ticket number in a comment; new fields go at the top of the class">${esc(d.rules)}</textarea>
+    <div class="hint" style="margin-top:6px">A rule here that names something odoo-agent can check (ticket numbers in comments, where new code goes, appending to lists, no dashes, banners, migrations, tooltips) is also checked in the code. Empty: no project-only checks.</div></div></div>`;
+}
+// the Pythons found with Odoo's packages (as when the panel starts), the card's own, or one picked with Browse (a venv
+// folder is resolved to its interpreter by the server); typed paths were never checked
+function pyOptions(p, d) {
+  if (S.pythons[p.v] === undefined) { S.pythons[p.v] = null; api0(`pythons?v=${p.v}`).then(r => { S.pythons[p.v] = r.pythons; render(); }).catch(() => { S.pythons[p.v] = []; }); }
+  const found = (S.pythons[p.v] || []).map(x => x.path), cur = d.python || S.data.machine.python || "";
+  const all = [...new Set([cur, ...found].filter(Boolean))];
+  if (!all.length) return `<option value="">${S.pythons[p.v] === null ? "looking for Pythons..." : "none found: Browse to the venv Odoo runs with"}</option>`;
+  return all.map(x => `<option value="${esc(x)}" ${x === cur ? "selected" : ""}>${esc(x.replace(/^\/home\/[^/]+/, "~"))}${found.includes(x) ? "" : " (not checked)"}</option>`).join("");
+}
+function fieldsOf(p) {
+  const d = draftFor(p), ver = S.data.versions[p.v] || {};
+  const kinds = Object.entries(d.kinds).filter(([, v]) => v).map(([k]) => k).join(",");
+  return { odoo: `${p.v}.0 ${d.ent && ver.ent ? "enterprise" : "community"}`, addons: addonsList(p).join(","), db: d.db === "NEW" ? d.newdb.name : d.db, python: d.python || S.data.machine.python, port: d.port,
+    author: d.author, website: d.website, license: d.license, depends: d.edition, tests: d.testMode === "check" ? "no" : d.testMode === "ask" ? "ask" : "required",
+    test_kinds: d.testMode === "files" ? kinds : "", browser_tests: d.browser, history: d.history || "", rules_text: d.rules,
+    db_user: d.db_user, db_password: d.db_password, db_host: d.db_host, db_port: d.db_port };
+}
+function cardPreview(p) {
+  const f = fieldsOf(p);
+  return Object.entries(f).filter(([k, v]) => k !== "rules_text" && v).map(([k, v]) => `<span class="k">${k}:</span> ${k === "db_password" ? "********" : esc(v)}`).join("\n") + `\n\n<span class="c">- Rules: ${esc(f.rules_text || "(none)")}</span>`;
+}
+function tCard(p, isNew) {
+  if (isNew && !S.defaults[p.id]) { api(`defaults?path=${encodeURIComponent(p.path)}&v=${encodeURIComponent(p.v)}`).then(r => { S.defaults[p.id] = r; S.draft = null; render(); }).catch(() => { S.defaults[p.id] = { head: {} }; }); }
+  if (S.dbs[p.v] === undefined) loadDbs(p.v);
+  const guessing = isNew && !S.defaults[p.id];
+  return `<div class="split"><div class="card">${guessing ? `<div class="loading" style="padding:8px 0 4px"><span class="spin"></span> Reading what odoo-agent init would fill in...</div>` : ""}${cardFields(p)}<div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn ghost" data-act="discard">Discard changes</button><button class="btn primary" data-act="review:${p.id}">${isNew ? "Review and create card" : "Review and save"}</button></div></div>
+    <div class="preview"><h3>${esc(p.card || "new card")}</h3><div class="code" id="cardprev">${cardPreview(p)}</div><div class="small meta" style="margin-top:8px">The header of the card file. init and setup read and write the same file.</div></div></div>`;
+}
+// off = the agent asks the user first, not a refusal: the same keys as the card's allow:
+const ASK_FIRST = ["server", "upgrade"];
+function tPerm(p) {
+  const d = draftFor(p);
+  const may = [["server", "Start and stop Odoo servers on the project database", `odoo-bin -d ${d.db}, a kill of the user's running server; off: the agent asks you first`], ["upgrade", "Install and upgrade modules on the project database", `-i / -u on ${d.db}; off: the agent asks you first (try, test and screens follow the next switch)`], ["testdata", "Make test customers and records", "a portal customer with records on your running server, to look as one (ui --as portal); off: only in a rolled-back engine, nothing stays. try always makes its own try customer and employee on the project database"], ["copies", "Run try, test and screens", "on the project database " + (d.db || "") + ": install, tests, buttons and crons run there; mail never leaves a run"], ["newdb", "Create or drop databases", "createdb, dropdb, odoo-bin on a database that does not exist"], ["git", "Commit and push with git", "git commit, git push"]];
+  return `<div class="split"><div>
+    <div class="card"><h2>What the agent may do here</h2><p class="small muted" style="margin-top:-4px">Allowed ones are pre-approved in Claude Code for this folder; the others wait for your OK there. odoo-agent's own try, test and screens refuse to run when their switch is off, for every agent.</p>${may.map(([id, b, s]) => `<div class="toggle-row"><span class="switch ${d.allow.includes(id) ? "on" : ""}" data-list="allow.${id}" role="switch" aria-checked="${d.allow.includes(id)}"></span><div class="t"><b>${b}</b><span>${esc(s)}</span></div>${ASK_FIRST.includes(id) ? `<span class="pill ${d.allow.includes(id) ? "ok" : "warn"}" data-ask="${id}">${d.allow.includes(id) ? "allowed" : "ask first"}</span>` : ""}</div>`).join("")}</div>
+    <div class="row" style="justify-content:space-between;margin-top:14px"><button class="btn danger" data-act="agent-off:${p.id}">${ic("power", 13)} Turn odoo-agent off in this folder</button><button class="btn primary" data-act="save-perm:${p.id}">Save</button></div></div>
+    <div class="preview"><h3>Files this changes</h3><div class="code"><span class="c"># ${esc(p.card)}</span>
+<span class="k">allow:</span> ${esc(d.allow.join(", "))}
+
+<span class="c"># ${esc(tilde(p.path))}/.claude/settings.local.json</span>
+<span class="c"># (kept out of git with .git/info/exclude)</span>
+{ "permissions": { "allow": [
+  <span class="add">"Bash(odoo-agent *)"</span>${d.allow.includes("server") ? `,\n  <span class="add">"Bash(./odoo-bin * -d ${esc(d.db)} *)"</span>` : ""}${d.allow.includes("copies") ? `,\n  <span class="add">"Bash(odoo-agent try *)"</span>, ...` : ""}
+] } }</div><div class="small meta" style="margin-top:8px">Only this folder. Other projects keep their own settings.</div></div></div>`;
+}
+
+function pModule() {
+  const p = P(S.sel.id), m = S.sel.mod; if (!p) return pHome();
+  const cmds = [["try", "Install it on the project database and click its views, buttons, scheduled jobs and portal pages", "about a minute"], ["test", "Run its own tests on the project database", "about a minute"], ["screens", "Open every screen in Odoo's browser test tool, with screenshots", "about a minute"], ["check", "Odoo mistakes in the code that changed (git diff)", "seconds"]];
+  return `<div class="page">${crumbs(["Odoo " + p.v, "version:" + p.v], [p.name, "project:" + p.id], [m])}
+    <div class="hrow"><span style="color:var(--accent)">${ic("cube", 22)}</span><h1 class="mono">${esc(m)}</h1><div class="actions"><button class="btn" data-copy="${esc(p.path + "/" + m)}">${ic("copy", 13)} Copy path</button></div></div>
+    <p class="sub mono">${esc(tilde(p.path))}/${esc(m)}</p>
+    <div class="card"><h2>Run a check</h2><p class="muted small" style="margin-top:-4px">The same commands the agent uses. install, test, try and screens all run on this project's database (no copies; mail never leaves a run).</p>
+    ${cmds.map(([c, d, t]) => `<div class="list-item"><code class="pill acc" style="min-width:74px;justify-content:center">${c}</code><div class="grow">${d}<div class="small meta mono">odoo-agent ${c} ${esc(m)}</div></div><span class="meta small">${t}</span><button class="btn sm" data-act="run:${p.id}:${m}:${c}">${ic("play", 12)} Run</button></div>`).join("")}</div>
+    <div class="card" id="runout" style="display:none"></div></div>`;
+}
+
+function pDatabases() {
+  const vs = S.sel.id ? [S.sel.id] : vers();
+  vs.forEach(v => { if (S.dbs[v] === undefined) loadDbs(v); });
+  return `<div class="page"><div class="hrow"><h1>Databases</h1><div class="actions"><button class="btn" data-act="dbs-fresh">${ic("refresh")} Read again</button><button class="btn primary" data-act="new-db">${ic("plus")} New database</button></div></div>
+    <p class="sub">Read from PostgreSQL. A database a project card uses, or whose name looks like a live copy, cannot be dropped here.</p>
+    ${vs.map(v => `<div class="card"><h2>Odoo ${v}</h2>${S.dbs[v] === "loading" || S.dbs[v] === undefined ? `<div class="loading"><span class="spin"></span> Reading the databases...</div>` : `<table><tr><th>Name</th><th class="num">Modules</th><th class="num">Size</th><th>Used by</th><th></th></tr>${S.dbs[v].map(d => `<tr><td class="mono">${esc(d.name)} ${d.ent ? ' <span class="pill">enterprise</span>' : ""}</td><td class="num">${d.mods}</td><td class="num">${esc(d.size)}</td><td>${d.used ? `<span>${esc(d.used)}</span>` : '<span class="meta">no card</span>'}</td><td class="num">${d.guard ? `<span class="meta small" style="display:inline-flex;align-items:center;gap:4px" title="${d.used ? "a project card uses it" : "its name looks like a live or production copy"}: it cannot be dropped here">${ic("shield", 12)} protected</span>` : `<button class="btn sm danger" data-act="drop-db:${esc(d.name)}">Drop</button>`}</td></tr>`).join("") || `<tr><td colspan="5" class="muted">No database for Odoo ${v}.</td></tr>`}</table>
+    `}</div>`).join("")}</div>`;
+}
+
+const ITEM = { tools: ["Look-up tools", "Native tool calls (MCP server 'odoo'), no shell needed"], card: ["Tool card", "Tells the agent when to use odoo-agent (removed with the uninstall only)"] };
+function agentCard(a, full) {
+  const on = a.items.tools;
+  return `<div class="card agent-card"><div class="row" style="margin-bottom:10px;flex-wrap:nowrap;align-items:flex-start"><span class="agent-logo" style="background:${a.color}22;color:${a.color};flex:none">${a.logo}</span><div class="grow" style="min-width:0"><b style="font-size:14px">${a.name}</b><div class="small meta mono" style="overflow-wrap:anywhere">${a.found ? esc(a.found) : "not installed on this machine"}</div></div>${!a.found ? '<span class="pill" style="flex:none">not found</span>' : on ? '<span class="pill ok" style="flex:none">connected</span>' : '<span class="pill warn" style="flex:none">not connected</span>'}</div>
+    ${a.found ? Object.entries(a.items).filter(([, v]) => v !== null).map(([k, v]) => `<div class="toggle-row"><span class="switch ${v ? "on" : ""}" data-agent-sw="${a.id}.${k}" role="switch" aria-checked="${v}"></span><div class="t"><b>${ITEM[k][0]}</b><span>${ITEM[k][1]}</span></div></div>`).join("") + `<div class="row actions-row">${full ? "" : `<button class="btn sm" data-act="agent:${a.id}">Details</button>`}${on ? `<button class="btn sm danger" data-act="disconnect:${a.id}">Remove from ${a.name}</button>` : `<button class="btn sm primary" data-act="connect:${a.id}">Connect ${a.name}</button>`}</div>`
+      : `<p class="muted small">Install ${a.name}, then press Read again. Nothing to set up until then.</p>`}</div>`;
+}
+// ── Odoo Lens (odoo_agent/picker/picker.js) as a bookmarklet: drag it to the bookmarks bar, then on
+// any Odoo page hover an element and click (Ctrl+click: only the technical name of what it points at) to copy what an agent needs about it ──
+function pPicker() {
+  if (S.picker === undefined) { S.picker = null; api("picker").then(r => { S.picker = r; render(); }).catch(() => { S.picker = { error: true }; render(); }); }
+  const link = S.picker && S.picker.link;
+  const keys = [["Click", "a short pick: the element, its component, the view and template behind it, an xpath, and the action, record, filters, menu path, button, tab and group"], ["Shift + click", "the full pick: CSS rules, styles and HTML too"], ["Alt + click", "only the xpath, for a view inheritance"], ["Ctrl + click (Cmd on a Mac)", "only the bare technical name of what you point at: a field (partner_id), button (action_confirm, or the action xml id), statusbar key (sale), tab, group, menu xml id, filter (my_quotation), group-by field (user_id), the search view, a chatter part (Chatter.sendMessage), the view anywhere else (sale.view_order_form), or the record on a kanban card (sale.order,42)"], ["Esc", "stop the picker"]];
+  return `<div class="page"><div class="hrow"><span class="brand-mark" style="width:26px;height:26px"></span><h1>Odoo Lens</h1></div>
+    <p class="sub">Point at any part of an Odoo 17 to 20 page (backend, portal or website) and give your AI agent what is behind it. It runs in your browser tab and copies to your clipboard; the only call is a read-only lookup of xml ids on that Odoo page's own server.</p>
+    <div class="split"><div><div class="card"><h2>1. Put it on the bookmarks bar</h2>
+      <p class="small muted" style="margin-top:0">Drag this button onto the bookmarks bar (Ctrl+Shift+B shows the bar). No bar? Copy the link and add it as a bookmark by hand.</p>
+      <div class="row" style="gap:12px;margin-top:10px">${link ? `<a class="btn primary" href="${esc(link)}" draggable="true" title="Drag me to the bookmarks bar" onclick="event.preventDefault(); toast('Drag it', 'Drag this button onto the bookmarks bar; a click here does nothing.', 'warn')"><span class="brand-mark" style="width:16px;height:16px"></span> Odoo Lens</a><button class="btn" data-act="picker-copy">${ic("copy", 13)} Copy the link</button>` : S.picker && S.picker.error ? '<span class="meta">Could not build the picker.</span>' : '<span class="loading"><span class="spin"></span> Building the picker...</span>'}</div>
+      ${S.picker && S.picker.build ? `<p class="small meta" style="margin-bottom:0">Build ${esc(S.picker.build)}: after an update of odoo-agent, drag it again to get the newest picker.</p>` : ""}</div>
+      <div class="card"><h2>2. Use it on an Odoo page</h2><p class="small muted" style="margin-top:0">Click the bookmark, point at the element, then:</p>
+      ${keys.map(([k, d]) => `<div class="list-item"><kbd style="flex:none;min-width:96px;text-align:center">${k}</kbd><div class="grow small">${d}</div></div>`).join("")}
+      <p class="small meta" style="margin-bottom:0">Paste the pick into your agent's chat. The agent can open the same element itself with odoo_pick / odoo-agent ui pick.</p></div></div>
+      <div class="preview"><h3>Same as the command</h3><div class="code">odoo-agent picker</div><div class="small meta" style="margin-top:8px">The command writes a page with the same button (and --print prints the link).</div></div></div></div>`;
+}
+function pAgents() {
+  return `<div class="page"><div class="hrow"><h1>AI agents</h1><div class="actions"><button class="btn" data-act="reinstall">${ic("bolt", 13)} Install everything</button><button class="btn danger" data-act="settings:remove">${ic("trash", 13)} Remove odoo-agent everywhere</button></div></div>
+    <p class="sub">Which coding agents use odoo-agent on this machine. One switch per part; the agent's own settings are kept, with a backup. Restart an agent after a change.</p>
+    <div class="card"><div class="list-item"><div class="grow"><b>Only in project folders with a card</b><div class="small muted">${S.data.machine.scope === "cards" ? "On: in a folder without a card the agents get no odoo_* tools, and the commands say odoo-agent is off there. Give a folder a card (Projects) to turn it on." : "Off: odoo-agent works in every Odoo folder, with or without a card."}</div></div><span class="switch ${S.data.machine.scope === "cards" ? "on" : ""}" data-act="scope" role="switch" aria-checked="${S.data.machine.scope === "cards"}" aria-label="Only in project folders with a card"></span></div></div>
+    <div class="grid agents">${S.data.agents.map(a => agentCard(a)).join("")}</div></div>`;
+}
+function pAgent() {
+  const a = S.data.agents.find(x => x.id === S.sel.id); if (!a) return pAgents();
+  const files = { claude: ["~/.claude.json (MCP server)", "~/.claude/skills/odoo (link)"], agy: ["~/snap/antigravity-cli/common/.gemini/config/mcp_config.json", "~/snap/antigravity-cli/common/.gemini/config/skills/odoo (link)"], codex: ["~/.codex/config.toml (MCP server)", "~/.codex/AGENTS.md (tool card)"] }[a.id];
+  return `<div class="page">${crumbs(["AI agents", "agents"], [a.name])}<div class="hrow"><h1>${a.name}</h1></div><p class="sub">What odoo-agent adds to ${a.name}, and where.</p>
+    <div class="split">${agentCard(a, true)}<div class="preview"><h3>Files it touches</h3><div class="card">${files.map(f => `<div class="list-item"><span class="meta">${ic("files", 13)}</span><span class="mono grow small">${esc(f)}</span></div>`).join("")}<div class="small meta" style="margin-top:6px">A backup is made before the first change.</div></div></div></div></div>`;
+}
+function pVersions() {
+  return `<div class="page"><div class="hrow"><h1>Odoo versions</h1><div class="actions"><button class="btn" data-act="reload">${ic("refresh")} Read again</button><button class="btn primary" data-act="folder-pick:checkout">${ic("plus")} Add a checkout</button></div></div>
+    <p class="sub">One Odoo source folder per version, and its enterprise folder. New project cards and look-ups use these.</p>
+    ${vers().filter(v => !S.sel.id || S.sel.id == v).map(v => { const ver = S.data.versions[v]; return `<div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Odoo ${v}</h2><span class="meta small">${ver.candidates.length} found</span></div>
+      <h3 style="margin-top:6px">Source (odoo-bin)</h3>
+      ${ver.candidates.map(([path, kind, n]) => `<div class="radio-card ${ver.chosen === path ? "on" : ""}" data-act="checkout:${v}:${encodeURIComponent(path)}"><span class="o"></span><div class="grow"><b class="mono">${esc(tilde(path))}</b><div class="small muted">${kind}, ${n} project folder${n === 1 ? "" : "s"}</div></div>${ver.chosen === path ? '<span class="pill acc">in use</span>' : ""}</div>`).join("")}
+      <h3 style="margin-top:14px">Enterprise folder</h3>
+      <div class="list-item">${ver.ent ? `<span class="pill ok">set</span><span class="mono grow">${esc(tilde(ver.ent))}</span><button class="btn sm" data-act="folder-pick:ent:${v}">Change</button><button class="btn sm ghost" data-act="ent-none:${v}" title="Odoo ${v} runs without an enterprise folder">No enterprise</button>` : `<span class="pill">none</span><span class="grow muted">Community only: Odoo ${v} projects load no enterprise module.</span><button class="btn sm primary" data-act="folder-pick:ent:${v}">Choose folder</button>`}</div></div>`; }).join("")}</div>`;
+}
+function pSettings() {
+  if (S.sel.id === "remove") return `<div class="page"><h1>Remove odoo-agent</h1><p class="sub">Takes out everything install added, in every agent: look-up tools, the skill, tool cards, the command links. Each agent's own settings are kept. Project cards stay in ${esc(S.data.machine.cards)}, ready for a later install.</p><div class="card">${S.data.agents.filter(a => a.found).map(a => `<div class="list-item"><span class="agent-logo" style="background:${a.color}22;color:${a.color};width:26px;height:26px;font-size:11px">${a.logo}</span><div class="grow">${a.name}</div><span class="small meta">${a.items.tools ? "connected" : "nothing to remove"}</span></div>`).join("")}<div class="list-item"><span class="meta">${ic("term", 14)}</span><div class="grow mono small">~/.local/bin: odoo-agent, odoo-where, odoo-sheet, odoo-check</div></div></div><div class="row" style="justify-content:flex-end;margin-top:14px"><button class="btn danger solid" data-act="uninstall">Remove odoo-agent everywhere</button></div></div>`;
+  return `<div class="page"><h1>Settings</h1><p class="sub">Machine-wide choices. Per-project choices live in each project's card.</p>
+    <div class="card"><h2>Appearance</h2><div class="toggle-row"><div class="t"><b>Theme</b><span>System follows your desktop's light or dark setting.</span></div><div class="seg">${[["system", "System"], ["dark", "Dark"], ["light", "Light"]].map(([k, t]) => `<button class="${S.themePick === k ? "on" : ""}" data-act="theme-set:${k}">${t}</button>`).join("")}</div></div></div>
+    <div class="card"><h2>Cache</h2><div class="list-item"><div class="grow">Indexes of the Odoo checkouts<div class="small meta">Stale files are dropped and the space is given back.</div></div><button class="btn sm" data-act="cache">Clean stale files</button></div></div>
+    <div class="card"><h2>Panel</h2><div class="list-item"><div class="grow">Runs at <span class="mono">${esc(location.host)}</span>, this machine only<div class="small meta">Started with odoo-agent panel; Ctrl C in that terminal stops it.</div></div></div></div>
+    <div class="card"><h2>Danger zone</h2><div class="list-item"><div class="grow">Remove odoo-agent from every agent</div><button class="btn sm danger" data-act="settings:remove">Open</button></div></div></div>`;
+}
+
+// ── setup wizard: the same steps as install.sh, written only on Apply ──
+const WIZ = ["Scan this machine", "Odoo source per version", "AI agents", "Review and apply"];
+function wiz() {
+  if (!S.wiz) S.wiz = { step: 0, odoo: Object.fromEntries(srcVers().map(v => [v, S.data.versions[v].chosen])), ent: {}, items: S.data.setup.filter(i => i.on && !i.done).map(i => i.key), plan: null, result: null };
+  return S.wiz;
+}
+function wizEnt(v) {
+  const w = wiz(), ver = S.data.versions[v];
+  if (w.ent[v] !== undefined) return w.ent[v];
+  if (ver.entSet) return ver.ent;
+  return ((ver.candidates.find(c => c[0] === w.odoo[v]) || [])[3]) || "";
+}
+function wizBody() {
+  return { odoo: wiz().odoo, enterprise: wiz().ent, items: wiz().items };
+}
+function pWizard() {
+  const w = wiz(), k = w.step, D = S.data, m = D.machine, found = D.agents.filter(a => a.found);
+  const steps = `<div class="steps">${WIZ.map((t, i) => `<div class="step ${i === k ? "on" : i < k ? "done" : ""}"><span class="n">${i < k ? ic("check", 12) : i + 1}</span>${t}</div>`).join("")}</div>`;
+  const nco = srcVers().reduce((n, v) => n + D.versions[v].candidates.length, 0);
+  let body = "";
+  if (k === 0) body = `<div class="card"><h2>Found on this machine</h2><table>
+      <tr><td>Python with Odoo's packages</td><td class="mono">${esc(m.python || "not found")}</td><td class="num"><span class="pill ${m.python ? "ok" : "bad"}">${m.python ? "ok" : "missing"}</span></td></tr>
+      <tr><td>PostgreSQL</td><td class="mono">${m.postgres.version ? esc(m.postgres.version) + ", " + m.postgres.dbs + " databases" : "not found"}</td><td class="num"><span class="pill ${m.postgres.ok ? "ok" : "bad"}">${m.postgres.ok ? "ok" : "not running"}</span></td></tr>
+      <tr><td>Chrome</td><td class="mono">${esc(m.chrome.path || "not found")}</td><td class="num"><span class="pill ${m.chrome.ok ? "ok" : "warn"}">${m.chrome.ok ? "ok" : "missing"}</span></td></tr>
+      <tr><td>Odoo checkouts</td><td class="mono">${nco ? `${nco} found: Odoo ${srcVers().join(", ")}` : "none under ~, /opt, /srv"}</td><td class="num"><span class="pill ${nco ? "ok" : "bad"}">${nco ? "ok" : "none"}</span></td></tr>
+      <tr><td>AI agents</td><td>${esc(found.map(a => a.name).join(", ") || "none found")}</td><td class="num"><span class="pill ${found.length ? "ok" : "warn"}">${found.length} found</span></td></tr>
+      <tr><td>odoo-agent commands</td><td class="mono">${esc(m.repo)}</td><td class="num"><span class="pill ${D.onPath ? "ok" : "warn"}">${D.onPath ? "on PATH" : "not on PATH yet"}</span></td></tr></table>
+      ${!m.python || !m.postgres.ok ? `<p class="small meta" style="margin:10px 0 0">Setup still works; try and test need a python with Odoo's packages and a running PostgreSQL.</p>` : ""}</div>`;
+  if (k === 1) body = srcVers().length ? srcVers().map(v => { const ver = D.versions[v], ent = wizEnt(v); return `<div class="card"><div class="row" style="margin-bottom:8px"><h2 style="margin:0">Odoo ${v}</h2><span class="meta small">${ver.candidates.length} found</span></div>
+      <h3 style="margin-top:6px">Source (odoo-bin)</h3>
+      ${ver.candidates.map(([path, kind, n]) => `<div class="radio-card ${w.odoo[v] === path ? "on" : ""}" tabindex="0" role="radio" aria-checked="${w.odoo[v] === path}" data-act="wiz-odoo:${v}:${encodeURIComponent(path)}"><span class="o"></span><div class="grow"><b class="mono">${esc(tilde(path))}</b><div class="small muted">${kind}, ${n} project folder${n === 1 ? "" : "s"}</div></div></div>`).join("")}
+      <h3 style="margin-top:14px">Enterprise folder</h3>
+      <div class="list-item">${ent ? `<span class="pill ok">set</span><span class="mono grow">${esc(tilde(ent))}</span><button class="btn sm" data-act="folder-pick:wizent:${v}">Change</button><button class="btn sm ghost" data-act="wiz-ent-none:${v}" title="Odoo ${v} runs without an enterprise folder">No enterprise</button>` : `<span class="pill">none</span><span class="grow muted">Community only: Odoo ${v} projects load no enterprise module.</span><button class="btn sm" data-act="folder-pick:wizent:${v}">Choose folder</button>`}</div></div>`; }).join("")
+    : `<div class="card empty"><div class="big">${ic("versions", 24)}</div><h2>No Odoo checkout found</h2><p class="muted" style="max-width:460px;margin:0 auto">Nothing with odoo-bin under ~, /opt or /srv. Clone one (git clone https://github.com/odoo/odoo), then press Read again. The rest of the setup works without it.</p></div>`;
+  if (k === 2) {
+    const groups = [...new Set(D.setup.map(i => i.agent))];
+    body = `<div class="grid g2">${groups.map(g => { const a = D.agents.find(x => x.name === g); return `<div class="card"><div class="row" style="margin-bottom:10px">${a ? `<span class="agent-logo" style="background:${a.color}22;color:${a.color}">${a.logo}</span>` : `<span class="agent-logo" style="background:var(--accent-soft);color:var(--accent)">${ic("bolt", 16)}</span>`}<div class="grow"><b style="font-size:14px">${esc(g)}</b><div class="small meta mono">${a ? esc(a.found) : "every agent"}</div></div></div>
+      ${D.setup.filter(i => i.agent === g).map(i => `<div class="toggle-row"><span class="switch ${i.done || w.items.includes(i.key) ? "on" : ""} ${i.done ? "locked" : ""}" ${i.done ? "" : `data-wiz-item="${esc(i.key)}" tabindex="0"`} role="switch" aria-checked="${i.done || w.items.includes(i.key)}" aria-label="${esc(i.name)}"></span><div class="t"><b>${esc(i.name[0].toUpperCase() + i.name.slice(1))}</b><span>${esc(i.what)}</span></div>${i.done ? '<span class="pill ok">already set up</span>' : ""}</div>`).join("")}</div>`; }).join("")}</div>
+      ${D.agents.some(a => !a.found) ? `<p class="small meta" style="margin-top:12px">Not found on this machine: ${esc(D.agents.filter(a => !a.found).map(a => a.name).join(", "))}. Install one, then run the setup again.</p>` : ""}`;
+  }
+  if (k === 3) body = w.plan ? `<div class="card"><h2>What will change</h2>` + reviewHTML([["~/.config/odoo-agent/config.json", w.plan.config.length ? w.plan.config : ["  (no change)"]], ["What the install writes", w.plan.lines.map(l => /^\s{6}\S/.test(l) ? "+ " + l.trim() : l)]]) + `</div>`
+    : `<div class="loading"><span class="spin"></span> Working out what will change (nothing is written yet)...</div>`;
+  if (k === 4) body = `<div class="note ${w.result.changed ? "ok" : "info"}" style="margin-bottom:14px"><span>${ic(w.result.changed ? "check" : "info")}</span><div>${w.result.changed ? "odoo-agent is set up. Restart the agents to load it; in a project folder, odoo-agent init writes its card." : "Nothing needed a change: it was all set up already."}</div></div>
+      <div class="card"><h2>What changed</h2>${w.result.config.length ? `<div class="mono small" style="margin-bottom:4px">~/.config/odoo-agent/config.json</div><div class="code" style="margin-bottom:12px">${w.result.config.map(esc).join("\n")}</div>` : ""}<div class="code">${esc(w.result.lines.join("\n"))}</div></div>`;
+  const nav = k === 4 ? `<span></span><button class="btn primary" data-act="wiz-done">Go to the overview</button>`
+    : `<button class="btn ghost" data-act="${k ? "wiz-back" : "wiz-skip"}">${k ? "Back" : "Skip, set it up later"}</button><button class="btn primary" data-act="${k < 3 ? "wiz-next" : "wiz-apply"}" ${k === 3 && !w.plan ? "disabled" : ""}>${k < 3 ? "Continue" : "Apply"}</button>`;
+  return `<div class="page" style="max-width:900px"><div class="hrow"><span class="brand-mark" style="width:26px;height:26px"></span><h1>Set up odoo-agent</h1>${k > 0 && k < 4 ? `<div class="actions"><button class="btn ghost" data-act="wiz-skip">Skip</button></div>` : ""}</div><p class="sub">The same steps as ./install.sh. The usual choices are on; nothing is written before Apply, and you can change all of it later in this panel.</p>${steps}${body}
+    <div class="row" style="justify-content:space-between;margin-top:18px">${nav}</div></div>`;
+}
+
+// ── overlays ────────────────────────────────────────────────────────────
+function modal(title, body, foot, wide) {
+  document.getElementById("overlay").innerHTML = `<div class="scrim" data-act="close-bg"><div class="modal ${wide ? "wide" : ""}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="modal-h"><h2>${title}</h2><button class="icon-btn" style="margin-left:auto" data-act="close" aria-label="Close">${ic("x")}</button></div><div class="modal-b">${body}</div><div class="modal-f">${foot}</div></div></div>`;
+  (document.querySelector(".modal input") || document.querySelector(".modal-f .btn.primary"))?.focus();
+}
+const mb = () => document.querySelector(".modal-b"), mf = () => document.querySelector(".modal-f");
+function close() { document.getElementById("overlay").innerHTML = ""; }
+function toast(title, text, kind = "") {
+  const t = document.createElement("div"); t.className = "toast " + kind;
+  t.innerHTML = `<span style="color:var(--${kind === "bad" ? "danger" : kind === "warn" ? "warn" : "success"})">${ic(kind ? "warn" : "check")}</span><div class="t"><b>${esc(title)}</b><span>${esc(text)}</span></div>`;
+  document.getElementById("toasts").appendChild(t); setTimeout(() => t.remove(), kind === "bad" ? 7000 : 4000);
+}
+function reviewHTML(files) {
+  return `<p class="muted small" style="margin-top:0">A backup is kept of every file changed.</p>${files.map(([f, lines]) => `<div style="margin-top:10px"><div class="mono small" style="margin-bottom:4px">${esc(f)}</div><div class="code">${lines.map(l => `<span class="${l[0] === "+" ? "add" : l[0] === "-" ? "del" : ""}">${esc(l)}</span>`).join("\n")}</div></div>`).join("")}`;
+}
+// a job: a command running in the panel's server, its output polled
+// a check's findings: errors first, a count per rule on top (the last 60 lines of the log were 60 tooltip warnings
+// under which the module's real errors scrolled away); null when the output holds none
+function findings(out) {
+  const rows = [], rest = [];
+  for (const line of out.split("\n")) {
+    const m = line.match(/^(.*?):(\d+): (ERROR|WARN) \[([\w-]+)\] (.*)$/);
+    if (m) rows.push({ file: m[1].split("/").slice(-3).join("/"), ln: m[2], lvl: m[3], rule: m[4], msg: m[5] }); else if (line.trim()) rest.push(line);
+  }
+  if (!rows.length) return null;
+  return { errors: rows.filter(r => r.lvl === "ERROR"), warns: rows.filter(r => r.lvl === "WARN"), rest };
+}
+function findingsView(f) {
+  const count = list => Object.entries(list.reduce((c, r) => (c[r.rule] = (c[r.rule] || 0) + 1, c), {})).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${esc(k)} ${n}`).join(", ");
+  const rows = list => list.map(r => `<div class="list-item" style="align-items:flex-start"><span class="pill ${r.lvl === "ERROR" ? "bad" : "warn"}" style="flex:none">${esc(r.rule)}</span><div class="grow small" style="min-width:0"><span class="mono meta">${esc(r.file)}:${r.ln}</span><div>${esc(r.msg)}</div></div></div>`).join("");
+  return `<p class="small" style="margin:8px 0">${f.errors.length ? `<b>${f.errors.length} error${f.errors.length > 1 ? "s" : ""}</b> (break the install or a run: ${count(f.errors)})` : "No error"}${f.warns.length ? `; ${f.warns.length} warning${f.warns.length > 1 ? "s" : ""} (${count(f.warns)})` : ""}.</p>
+    <div class="card" style="padding:4px 10px;max-height:min(520px, 60vh);overflow:auto">${rows(f.errors)}${rows(f.warns)}</div>${f.rest.length ? `<details style="margin-top:8px"><summary class="small meta">Other lines (${f.rest.length})</summary><div class="code job-out">${esc(f.rest.join("\n"))}</div></details>` : ""}`;
+}
+async function watchJob(jid, box, onDone) {
+  const tick = async () => {
+    const j = await api(`job?id=${jid}`).catch(() => null); if (!j) return;
+    const el = typeof box === "function" ? box() : box; if (!el) return;
+    const found = j.done && findings(j.out || "");
+    const pill = !j.done ? '<span class="row small muted"><span class="spin"></span> running</span>'
+      : found && found.errors.length ? `<span class="pill bad">${found.errors.length} error${found.errors.length > 1 ? "s" : ""}</span>`
+      : found && found.warns.length ? `<span class="pill warn">${found.warns.length} warning${found.warns.length > 1 ? "s" : ""}</span>`
+      : j.rc === 0 ? '<span class="pill ok">done</span>' : '<span class="pill bad">failed</span>';
+    el.innerHTML = `<div class="row"><h2 style="margin:0">${esc(j.title)}</h2><span style="margin-left:auto">${pill}</span></div><div class="mono small meta" style="margin:6px 0">${esc(j.cmd)}</div>${found ? findingsView(found) : `<div class="code job-out">${esc((j.out || "").split("\n").slice(-60).join("\n")) || "..."}</div>`}${j.done ? `<div class="small meta" style="margin-top:6px">${j.secs} s</div>` : ""}`;
+    const out = el.querySelector(".job-out"); if (out) out.scrollTop = out.scrollHeight;
+    if (!j.done) setTimeout(tick, 800); else if (onDone) onDone(j);
+  };
+  tick();
+}
+function jobModal(title, jid, onDone) {
+  modal(title, `<div id="jobbox"></div>`, `<button class="btn ghost" data-act="close">Close (it keeps running)</button>`, true);
+  watchJob(jid, () => document.getElementById("jobbox"), onDone);
+}
+function ctxMenu(spec, x, y) {
+  const [kind, id, mod] = spec.split(":"), p = kind !== "version" && P(id);
+  const items = kind === "project" ? [["Open", `project:${id}`, "folder"], ["Project card", `card:${id}`, "card"], ["Permissions", `perm:${id}`, "shield"], null, ["New module", `new-module:${id}`, "cube"], ["Copy cd command", `copy-cd:${id}`, "term"], null, p.agentOn ? ["Turn odoo-agent off here", `agent-off:${id}`, "power", 1] : ["Turn odoo-agent on here", `agent-on:${id}`, "power"]]
+    : kind === "module" ? [["Open", `module:${id}:${mod}`, "cube"], ["Run try", `run:${id}:${mod}:try`, "play"], ["Run test", `run:${id}:${mod}:test`, "play"], ["Screens", `run:${id}:${mod}:screens`, "play"]]
+    : [["New folder", `new-folder:${id}`, "plus"], ["Checkout and enterprise", `version-page:${id}`, "versions"]];
+  const m = document.createElement("div"); m.className = "menu"; m.id = "ctx";
+  m.innerHTML = items.map(i => i ? `<button data-act="${esc(i[1])}" class="${i[3] ? "danger" : ""}">${ic(i[2], 13)} ${i[0]}</button>` : "<hr>").join("");
+  document.getElementById("ctx")?.remove(); document.body.appendChild(m);
+  m.style.left = Math.min(x, innerWidth - 240) + "px"; m.style.top = Math.min(y, innerHeight - m.offsetHeight - 10) + "px";
+  m.querySelector("button")?.focus();
+}
+function palette() {
+  const all = [...S.data.projects.map(p => ["Project", p.name, `project:${p.id}`, `Odoo ${p.v} · ${p.path.split("/").slice(-2, -1)[0] || ""}`]), ...S.data.projects.flatMap(p => p.modules.map(m => ["Module", m, `module:${p.id}:${m}`, p.name])),
+    ...Object.values(S.dbs).filter(Array.isArray).flat().map(d => ["Database", d.name, `dbs:${d.v}`, `Odoo ${d.v}`]),
+    ["Command", "Run setup again", "setup", ""], ["Command", "New project folder", "new-folder", ""], ["Command", "Add an existing project folder", "folder-pick:project", ""], ["Command", "Add an Odoo checkout", "folder-pick:checkout", ""], ["Command", "New database", "new-db", ""], ["Command", "Connect an AI agent", "agents", ""], ["Command", "Odoo versions", "versions", ""], ["Command", "Read everything again", "reload", ""], ["Command", "Toggle light / dark", "theme", ""], ["Command", "Remove odoo-agent everywhere", "settings:remove", ""]];
+  document.getElementById("overlay").innerHTML = `<div class="scrim" data-act="close-bg"><div class="palette" role="dialog" aria-label="Command palette"><input id="palq" placeholder="Type a folder, module, database or command" autocomplete="off"><div class="res" id="palres"></div></div></div>`;
+  const q = document.getElementById("palq"), res = document.getElementById("palres");
+  const draw = () => {
+    const t = q.value.toLowerCase(), hit = all.filter(a => !t || a[1].toLowerCase().includes(t)).slice(0, 16);
+    S.palIndex = Math.min(S.palIndex, Math.max(0, hit.length - 1));
+    let last = ""; res.innerHTML = hit.map((a, i) => (a[0] !== last ? `<div class="sec">${(last = a[0])}s</div>` : "") + `<div class="it ${i === S.palIndex ? "on" : ""}" data-act="${esc(a[2])}">${ic(a[0] === "Project" ? "folder" : a[0] === "Module" ? "cube" : a[0] === "Database" ? "db" : "bolt", 14)}<span class="${a[0] === "Command" ? "" : "mono"}">${esc(a[1])}</span><span class="meta">${esc(a[3])}</span></div>`).join("") || `<div class="it meta">Nothing matches.</div>`;
+    res._hit = hit;
+    res.querySelector(".it.on")?.scrollIntoView({ block: "nearest" });
+  };
+  res.addEventListener("mousemove", e => { const it = e.target.closest(".it[data-act]"); if (!it) return; const i = [...res.querySelectorAll(".it[data-act]")].indexOf(it); if (i >= 0 && i !== S.palIndex) { S.palIndex = i; res.querySelectorAll(".it").forEach(x => x.classList.toggle("on", x === it)); } });
+  q.addEventListener("input", () => { S.palIndex = 0; draw(); });
+  q.addEventListener("keydown", e => { if (e.key === "ArrowDown") { S.palIndex = Math.min(S.palIndex + 1, (res._hit || []).length - 1); draw(); e.preventDefault(); } if (e.key === "ArrowUp") { S.palIndex = Math.max(0, S.palIndex - 1); draw(); e.preventDefault(); } if (e.key === "Enter" && res._hit[S.palIndex]) { close(); act(res._hit[S.palIndex][2]); } });
+  draw(); q.focus();
+}
+// the folder picker: browse the machine, pick a folder that holds modules
+async function folderPick(purpose, start) {
+  const title = { python: "Python: pick the venv folder (or its bin)", add: "Add a folder to the addons path", ent: "Enterprise folder", wizent: "Enterprise folder", checkout: "Add an Odoo checkout", newfolder: "Where", project: "Add a project folder" }[purpose.split(":")[0]];
+  modal(title, `<div class="row" style="margin-bottom:10px"><input class="in mono" style="flex:1;width:auto;min-width:0" id="fppath" placeholder="Type or paste a folder path, then Enter" aria-label="Folder path"><button class="btn sm" id="fpgo">Go</button></div><div id="fp"></div>`, `<span class="left" id="fpsel">Pick a folder</span><button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" id="fpok" disabled>Use this folder</button>`, true);
+  const needMods = /^(add|ent|wizent)/.test(purpose);
+  const show = async path => {
+    const box = document.getElementById("fp"); if (box && !box.innerHTML) box.innerHTML = `<div class="loading"><span class="spin"></span> Reading folders...</div>`;
+    const r = await api(`folders?path=${encodeURIComponent(path)}`).catch(() => null);
+    if (!r) {                                        // not a folder: the toast says so, the list stays (a first read that failed says it)
+      const b = document.getElementById("fp"); if (b && b.querySelector(".loading")) b.innerHTML = '<div class="meta small" style="padding:8px">Could not read this folder: see the message above.</div>';
+      return;
+    }
+    document.getElementById("fppath").value = r.tilde;
+    const parts = r.path.split("/").filter(Boolean);
+    document.getElementById("fp").innerHTML = `<div class="crumb-path"><button data-fp="/">/</button>${parts.map((x, i) => `<span class="meta">/</span><button data-fp="/${parts.slice(0, i + 1).join("/")}">${esc(x)}</button>`).join("")}</div>
+      <div class="card" style="padding:6px;max-height:min(360px, 38vh);overflow:auto"><div class="node" tabindex="0" data-fp="${esc(r.parent)}">${ic("up", 13)}<span class="label">..</span></div>${r.items.map(it => `<div class="node" tabindex="0" data-fp="${esc(it.path)}" style="padding-left:8px"><span style="color:var(--meta);display:flex">${ic("folder", 14)}</span><span class="label">${esc(it.name)}</span><span class="tail">${it.modules ? it.modules + " module" + (it.modules > 1 ? "s" : "") : ""}</span></div>`).join("") || '<div class="meta small" style="padding:8px">No sub-folder.</div>'}</div>`;
+    const ok = document.getElementById("fpok"), good = !needMods || r.modules > 0;
+    document.getElementById("fpsel").innerHTML = `<span class="mono">${esc(r.tilde)}</span> ${r.modules ? `(${r.modules} module${r.modules > 1 ? "s" : ""})` : needMods ? "(no module here)" : purpose === "project" ? "(no module here yet)" : ""}`;
+    ok.disabled = !good; ok.onclick = () => { close(); act(`folder-ok:${purpose}:${encodeURIComponent(r.path)}`).catch(() => {}); };
+    document.querySelector(".modal .node[tabindex]")?.focus();
+  };
+  document.getElementById("fp").addEventListener("click", e => { const n = e.target.closest("[data-fp]"); if (n) show(n.dataset.fp); });
+  const typed = document.getElementById("fppath"); document.getElementById("fpgo").onclick = () => show(typed.value.trim());
+  typed.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); show(typed.value.trim()); } });
+  show(start || "~");
+}
+
+// ── actions ─────────────────────────────────────────────────────────────
+async function act(a, ev) {
+  const [k, x, y, z] = a.split(":");
+  const p = x && S.data.projects.find(q => q.id === x);
+  switch (k) {
+    case "go-home": S.section = "explorer"; return go("home");
+    case "toggle": S.open[x] = !S.open[x]; return go("version", { id: x });
+    case "project": S.section = "explorer"; S.open[x] = true; if (p) S.open[p.v] = true; if (S.draft && S.draft.id !== x) S.draft = null; return go("project", { id: x });
+    case "card": S.section = "explorer"; return go("project", { id: x, tab: "card" });
+    case "perm": S.section = "explorer"; return go("project", { id: x, tab: "perm" });
+    case "module": S.section = "explorer"; S.open[x] = true; if (p) S.open[p.v] = true; return go("module", { id: x, mod: y });
+    case "version": S.section = "explorer"; S.open[x] = true; return go("version", { id: x });
+    case "version-page": S.section = "versions"; return go("versions", { id: x });
+    case "versions": S.section = "versions"; return go("versions");
+    case "picker": S.section = "picker"; return go("picker");
+    case "picker-copy": { const r = await api("picker"); return navigator.clipboard.writeText(r.link).then(() => toast("Link copied", "Add a bookmark named Odoo Lens and paste this as its address (URL).")); }
+    case "dbs": S.section = "databases"; return go("databases", x ? { id: x } : {});
+    case "agents": S.section = "agents"; return go("agents");
+    case "agent": S.section = "agents"; return go("agent", { id: x });
+    case "settings": S.section = "settings"; return go("settings", x ? { id: x } : {});
+    case "palette": return palette();
+    case "setup": S.wiz = null; S.section = "explorer"; return go("setup");
+    case "wiz-next": { const w = wiz(); w.step++; if (w.step === 3) { w.plan = null; go("setup"); w.plan = await api("setup", Object.assign(wizBody(), { dry: true })).catch(() => ({ config: [], lines: ["Could not work out the changes."] })); } return go("setup"); }
+    case "wiz-back": wiz().step--; return go("setup");
+    case "wiz-skip": sessionStorage.setItem("oa-wiz-skip", "1"); S.wiz = null; return go("home");
+    case "wiz-odoo": wiz().odoo[x] = decodeURIComponent(y); return render();
+    case "wiz-ent-none": wiz().ent[x] = ""; return render();
+    case "wiz-apply": { const w = wiz(); w.result = await api("setup", wizBody()); w.step = 4; S.dbs = {}; await load(true); return go("setup"); }
+    case "wiz-done": S.wiz = null; sessionStorage.setItem("oa-wiz-skip", "1"); return go("home");
+    case "theme": S.themePick = S.theme === "dark" ? "light" : "dark"; localStorage.setItem("oa-theme", S.themePick); applyTheme(); return render();
+    case "theme-set": S.themePick = x; localStorage.setItem("oa-theme", x); applyTheme(); return render();
+    case "close": return close();
+    case "close-bg": if (ev && ev.target.classList.contains("scrim")) close(); return;
+    case "reload": S.dbs = {}; await load(true, true); return toast("Read again", `${S.data.projects.length} project folders, ${vers().length} Odoo versions, ${S.data.agents.filter(q => q.found).length} agents.`);
+    case "dbs-fresh": for (const v of (S.sel.id ? [S.sel.id] : vers())) await loadDbs(v, true); return;
+    case "copy-cd": return copy("cd " + p.path);
+    case "discard": S.draft = null; toast("Changes discarded", "The form shows the card again."); return render();
+    case "pick-db": {
+      modal(`Database for ${esc(p.name)}`, `<div class="loading"><span class="spin"></span> Reading the Odoo ${p.v} databases and their installed modules...</div>`, `<button class="btn ghost" data-act="close">Cancel</button>`, true);
+      const list = await api(`dbs?v=${p.v}&path=${encodeURIComponent(p.path)}`);
+      if (!document.querySelector(".modal")) return;
+      modal(`Database for ${esc(p.name)}`, `<p class="muted small" style="margin-top:0">The Odoo ${p.v} databases on this machine. For each one odoo-agent looks for the command that last started it (your shell history), to fill the addons path.</p>
+        ${list.filter(z => !z.scratch).map(z => `<div class="radio-card" tabindex="0" data-act="db-chosen:${x}:${esc(z.name)}"><span class="o"></span><div class="grow" style="min-width:0"><div class="row"><b class="mono">${esc(z.name)}</b>${z.match ? '<span class="pill acc">has this folder\'s modules</span>' : ""}${z.ent ? '<span class="pill">enterprise</span>' : ""}${z.used ? `<span class="pill">card: ${esc(z.used)}</span>` : ""}</div><div class="small muted">${z.mods} modules installed, ${esc(z.size)}</div>${z.cmd ? `<div class="mono small meta" style="margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(z.cmd)}</div>` : '<div class="small meta" style="margin-top:3px">No start command in the history: the addons path comes from where its installed modules live.</div>'}</div></div>`).join("") || `<p class="muted">No Odoo ${p.v} database yet.</p>`}
+        <div class="radio-card" tabindex="0" data-act="db-chosen:${x}:NEW"><span class="o"></span><div><b>A new database</b><div class="small muted">A fresh install for this project, created when you save.</div></div></div>
+        <div class="radio-card" tabindex="0" data-act="db-chosen:${x}:?"><span class="o"></span><div><b>None for now</b><div class="small muted">Look-ups use the whole checkout until you choose one.</div></div></div>`, `<button class="btn ghost" data-act="close">Cancel</button>`, true);
+      document.querySelector(".modal .radio-card")?.focus();
+      return;
+    }
+    case "db-chosen": {
+      const d = draftFor(p); d.db = y;
+      if (y === "NEW" || y === "?") { close(); return render(); }
+      mb().innerHTML = `<div class="loading"><span class="spin"></span> Reading how ${esc(y)} is started...</div>`;
+      const r = await api(`addons?db=${encodeURIComponent(y)}&path=${encodeURIComponent(p.path)}&v=${p.v}`);
+      mb().innerHTML = `<div class="note ok" style="margin-bottom:12px"><span>${ic("check")}</span><div>${r.source === "cmd" ? "Found the command that started it:" : "No start command found. These folders hold its installed modules:"}</div></div>${r.cmd ? `<div class="code" style="margin-bottom:12px">${esc(r.cmd)}</div>` : ""}
+        <table><tr><th>Addons path</th><th>Kind</th><th class="num">Modules</th></tr><tr><td class="meta">odoo/addons, addons</td><td>Odoo</td><td class="num meta">built in</td></tr>${r.rows.map(q => `<tr><td class="mono">${esc(q[0])}</td><td>${q[1]}</td><td class="num">${q[2]}</td></tr>`).join("")}</table>`;
+      mf().innerHTML = `<span class="left">${r.port ? "Port " + esc(r.port) + " too." : ""}</span><button class="btn ghost" data-act="pick-db:${x}">Back</button><button class="btn primary" id="useaddons">Use these</button>`;
+      document.getElementById("useaddons").onclick = () => { d.ent = r.ent; d.custom = r.custom.length ? r.custom : d.custom; if (r.port) d.port = r.port; d.from = r.source === "cmd" ? `the command that last started ${y}` : `where ${y}'s installed modules live`; close(); toast("Database and addons filled", `${y}: ${addonsList(p).length} folders in the addons path`); render(); };
+      return;
+    }
+    case "folder-pick": return folderPick(y ? `${x}:${y}` : x, x === "add" ? (S.data.versions[p ? p.v : 18] || {}).chosen : x === "ent" ? (S.data.versions[y] || {}).chosen : x === "wizent" ? wiz().odoo[y] : "~");
+    case "py-browse": return folderPick(`python:${x}`, (draftFor(p).python || "~").replace(/\/bin\/python3?$/, ""));
+    case "folder-ok": {
+      const path = decodeURIComponent(z || y);
+      if (x === "python") { const q = P(y), r = await api(`python?path=${encodeURIComponent(path)}`); draftFor(q).python = r.path; S.pythons[q.v] = [...new Set([...(S.pythons[q.v] || []).map(o => o.path), r.path])].map(o => ({ path: o })); toast("Python", r.tilde + " has Odoo's packages"); return render(); }
+      if (x === "add") { const q = P(y), d = draftFor(q); const r = rel(path, q.v); if (!d.custom.includes(r)) d.custom.push(r); return render(); }
+      if (x === "newfolder") { S.nf.parent = path; const src = vers().find(v => path === S.data.versions[v].chosen || path.startsWith(S.data.versions[v].chosen + "/")); if (src) S.nf.v = src; return nfModal(); }
+      if (x === "wizent") { wiz().ent[y] = path; return render(); }
+      if (x === "ent") { await api("enterprise", { v: y, path }); toast(`Odoo ${y}: enterprise folder set`, tilde(path)); S.draft = null; return load(true); }
+      if (x === "project") { const r = await api("addfolder", { path }); toast("Folder added", `${tilde(r.path)}: Odoo ${r.v}, ${r.modules} module${r.modules === 1 ? "" : "s"}`); await load(true); const q = S.data.projects.find(z => z.path === r.path); if (q) { S.open[q.v] = true; return go("project", { id: q.id, tab: q.card ? "overview" : "card" }); } return; }
+      if (x === "checkout") { const out = await api("checkout", { path }); toast(out.rc === 0 ? "Checkout added" : "Not added", out.out.split("\n")[0], out.rc === 0 ? "" : "bad"); return load(true); }
+      return;
+    }
+    case "checkout": { const path = decodeURIComponent(y); const out = await api("checkout", { v: x, path }); toast(out.rc === 0 ? `Odoo ${x} uses ${tilde(path)}` : "Not changed", out.out.split("\n")[0], out.rc === 0 ? "" : "bad"); return load(true); }
+    case "ent-none": await api("enterprise", { v: x, path: "" }); toast(`Odoo ${x}: no enterprise folder`, "Its projects load community modules only."); return load(true);
+    case "review": {
+      const f = fieldsOf(p), isNew = !p.card, d = draftFor(p);
+      const lines = Object.entries(f).filter(([key, v]) => key !== "rules_text" && v && (isNew || String(p.head[key] || "") !== String(v))).map(([key, v]) => (isNew ? "+ " : `- ${key}: ${p.head[key] || ""}\n+ `) + `${key}: ${v}`);
+      const files = [[p.card ? `${S.data.machine.cards}/${p.card}` : "new card in " + S.data.machine.cards, lines.length ? lines.join("\n").split("\n") : ["  (no change)"]]];
+      if (d.db === "NEW") files.push(["PostgreSQL", [`+ create database ${d.newdb.name} (Odoo ${p.v}, ${d.newdb.demo ? "with" : "no"} demo, installs base${d.newdb.module ? " and creates the module " + d.newdb.module : ""})`]]);
+      return modal("Review and save", reviewHTML(files), `<button class="btn ghost" data-act="close">Back</button><button class="btn primary" data-act="save:${x}">Save</button>`, true);
+    }
+    case "save": {
+      const d = draftFor(p), f = fieldsOf(p);
+      if (d.db === "NEW") {
+        const r = await api("db", { v: p.v, name: d.newdb.name, demo: d.newdb.demo, ent: d.newdb.ent, deps: d.newdb.deps, path: p.path });
+        await api("card", { path: p.path, v: p.v, fields: f });
+        jobModal(`Creating ${d.newdb.name}`, r.job, async j => { if (j.rc === 0 && d.newdb.module) { const m = await api("module", { path: p.path, name: d.newdb.module, depends: d.newdb.deps }); watchJob(m.job, () => document.getElementById("jobbox"), () => load(true)); } else load(true); });
+      } else { const r = await api("card", { path: p.path, v: p.v, fields: f }); close(); toast(p.card ? "Saved" : "Project card created", r.file); }
+      S.draft = null; await load(true); return go("project", { id: S.data.projects.find(q => q.path === p.path).id });
+    }
+    case "save-perm": { const d = draftFor(p); await api("card", { path: p.path, v: p.v, fields: { allow: d.allow.join(","), db: d.db } }); toast("Permissions saved", `${p.card} and ${tilde(p.path)}/.claude/settings.local.json`); S.draft = null; await load(true); return go("project", { id: x, tab: "perm" }); }
+    case "agent-off": return modal(`Turn odoo-agent off in ${esc(p.name)}?`, `<p class="muted" style="margin:0">The agents keep working in this folder, without odoo-agent's tools and checks. ${p.card ? "The card stays (agent: off), so turning it back on is one click." : "A card is created with agent: off."}</p>`, `<button class="btn ghost" data-act="close">Cancel</button><button class="btn danger solid" data-act="agent-off-ok:${x}">Turn off</button>`);
+    case "agent-off-ok": await api("card", { path: p.path, v: p.v, fields: { agent: "off" } }); close(); toast(`odoo-agent is off in ${p.name}`, "agent: off in its card"); await load(true); return go("project", { id: S.data.projects.find(q => q.path === p.path).id });
+    case "agent-on": await api("card", { path: p.path, v: p.v, fields: { agent: "" } }); toast(`odoo-agent is on in ${p.name}`, "The card's agent: off is gone"); await load(true); return go("project", { id: x });
+    case "new-folder": { const v = x || vers().slice(-1)[0]; S.nf = { v, name: "", git: true, parent: S.data.versions[v].chosen }; return nfModal(); }
+    case "nf-parent": nfKeep(); return folderPick("newfolder", S.nf.parent);
+    case "new-folder-ok": {
+      nfKeep();
+      const r = await api("folder", { v: S.nf.v, name: S.nf.name, git: S.nf.git, parent: S.nf.parent }); close(); toast("Folder created", tilde(r.path));
+      await load(true); const q = S.data.projects.find(z => z.path === r.path); if (q) { S.open[q.v] = true; return act("project:" + q.id); } return go("version", { id: r.v });
+    }
+    case "new-module": return modal("New module in " + esc(p.name), `<div class="field" style="grid-template-columns:130px 1fr;border:0"><label>Technical name</label><div><input class="in mono" id="nmname" placeholder="service_contracts"></div></div><div class="field" style="grid-template-columns:130px 1fr"><label>Depends on</label><div><input class="in mono" id="nmdeps" value="base"></div></div><div class="field" style="grid-template-columns:130px 1fr"><label>Starts from</label><div class="small muted">A core-shaped skeleton (manifest, access file, menu, list and form) that installs on Odoo ${p.v} as it is.</div></div>`, `<button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="new-module-ok:${x}">Create module</button>`);
+    case "new-module-ok": { const r = await api("module", { path: p.path, name: document.getElementById("nmname").value.trim(), depends: document.getElementById("nmdeps").value.trim() }); return jobModal("New module", r.job, () => load(true)); }
+    case "run": {
+      // try / test / screens install into the card's database and keep try's test customer and records there: say which
+      // database before writing to it, and why nothing can run without a card naming one
+      if (z !== "check") {
+        if (!p.card) return toast("No project card", "Give this folder a card first (its menu: Card): the card names the database try, test and screens run on.", "warn");
+        const db = p.head.db && p.head.db !== "?" ? p.head.db : "";
+        if (!db) return toast("No database", "The card names no database yet: choose or create one in the project's settings.", "warn");
+        const what = { try: `installs or upgrades ${y} there, clicks its views, buttons, scheduled jobs and portal pages, and keeps try's test customer, employee and records`, test: `installs or upgrades ${y} there and runs its own tests`, screens: `installs or upgrades ${y} there and opens every screen in Odoo's browser test tool` }[z];
+        return modal(`Run ${z} on ${db}?`, `<p class="small">This ${esc(what)} in <b class="mono">${esc(db)}</b>, the database of card ${esc(p.card)}. Mail never leaves a run.</p>`, `<button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="run-ok:${esc(x)}:${esc(y)}:${esc(z)}">Run on ${esc(db)}</button>`);
+      }
+    } // falls through: check reads files only
+    case "run-ok": { if (k === "run-ok") close(); const out = document.getElementById("runout"); out.style.display = "block"; out.innerHTML = `<div class="loading"><span class="spin"></span> Starting...</div>`; let r; try { r = await api("run", { path: p.path, module: y, what: z }); } catch (e) { out.innerHTML = `<div class="note warn"><span>${ic("warn")}</span><div>${esc(e.message || "not started")}</div></div>`; return; } return watchJob(r.job, () => document.getElementById("runout")); }
+    case "drop-db": return modal(`Drop ${esc(x)}?`, `<div class="note warn" style="margin-bottom:12px"><span>${ic("warn")}</span><div>The database and its filestore are deleted. This cannot be undone.</div></div><label class="small muted">Type <b class="mono">${esc(x)}</b> to confirm</label><input class="in mono" id="dropin" style="margin-top:6px">`, `<button class="btn ghost" data-act="close">Cancel</button><button class="btn danger solid" data-act="drop-db-ok:${esc(x)}">Drop database</button>`);
+    case "drop-db-ok": { await api("dropdb", { name: x, confirm: document.getElementById("dropin").value }); close(); toast("Dropped " + x, "Database and filestore deleted."); S.dbs = {}; return load(true); }
+    case "new-db": return modal("New database", `<div class="field" style="grid-template-columns:130px 1fr;border:0"><label>Odoo version</label><div class="seg" id="ndv">${vers().map(v => `<button class="${v === vers().slice(-1)[0] ? "on" : ""}" data-pick="${v}">${v}</button>`).join("")}</div></div><div class="field" style="grid-template-columns:130px 1fr"><label>Name</label><input class="in mono" id="ndname" placeholder="demo_db"></div><div class="field" style="grid-template-columns:130px 1fr"><label>Demo data</label><span class="switch" id="nddemo" data-toggle role="switch"></span></div><div class="field" style="grid-template-columns:130px 1fr"><label>Enterprise</label><span class="switch on" id="ndent" data-toggle role="switch"></span></div>`, `<button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="new-db-ok">Create</button>`);
+    case "new-db-ok": { const v = document.querySelector("#ndv .on").dataset.pick; const r = await api("db", { v, name: document.getElementById("ndname").value.trim(), demo: document.getElementById("nddemo").classList.contains("on"), ent: document.getElementById("ndent").classList.contains("on") }); return jobModal("New database", r.job, () => { S.dbs = {}; load(true); }); }
+    case "connect": case "disconnect": { const r = await api(k, { agent: x }); const outs = r.steps.map(s => s.out.trim()).filter(Boolean).join("\n"); toast(k === "connect" ? "Connected" : "Removed", outs.split("\n").slice(-1)[0] || "done"); return load(true); }
+    case "scope": { const cards = S.data.machine.scope !== "cards"; await api("scope", { cards }); toast(cards ? "odoo-agent works only in folders with a card" : "odoo-agent works in every Odoo folder", "Restart the agents to load the change"); return load(true); }
+    case "reinstall": { const r = await api("reinstall", {}); modal(r.changed ? "Installed" : "Install: nothing to do", `<div class="code">${esc(r.out)}</div><p class="small muted" style="margin-bottom:0">Restart the agents to load the changes.</p>`, `<button class="btn primary" data-act="close">Close</button>`, true); return load(true); }
+    case "uninstall": { const r = await api("uninstall", {}); modal(r.changed ? "odoo-agent removed" : "Nothing to remove", `<p class="muted" style="margin-top:0">${r.changed ? "Removed:" : "No tool, skill, card or command link of odoo-agent was found."}</p>${r.changed ? `<div class="code">${esc(r.out)}</div>` : ""}<p class="small muted" style="margin-bottom:0">Project cards are kept. Set it up again with Run setup again on the Overview, or ./install.sh.</p>`, `<button class="btn primary" data-act="close">Close</button>`, true); return load(true); }
+    case "cache": {
+      const r = await api("cache", {}), out = (r.out || "").trim();
+      const n = +((out.match(/removed (\d+) item/) || [])[1] || 0), mb = out.match(/: (\d+) MB -> (\d+) MB/);
+      return toast("Cache cleaned", mb ? (n || mb[1] !== mb[2] ? `Removed ${n} stale item(s): ${mb[1]} MB -> ${mb[2]} MB.` : `Nothing stale: the cache stays ${mb[2]} MB (indexes are rebuilt only when Odoo changes).`) : (out.split("\n").slice(-1)[0] || "done"));
+    }
+  }
+}
+function nfKeep() { const n = document.getElementById("nfname"), g = document.getElementById("nfgit"); if (n) S.nf.name = n.value.trim(); if (g) S.nf.git = g.classList.contains("on"); }
+function nfModal() {
+  const nf = S.nf;
+  modal("New project folder", `<div class="field" style="grid-template-columns:130px 1fr;border:0"><label>Odoo version</label><div class="seg">${vers().map(v => `<button class="${nf.v == v ? "on" : ""}" data-nfv="${v}">${v}</button>`).join("")}</div></div>
+    <div class="field" style="grid-template-columns:130px 1fr"><label>Inside<div class="hint">e.g. a client folder</div></label><div><div class="row"><span class="mono">${esc(tilde(nf.parent))}</span><button class="btn sm" data-act="nf-parent">Change</button></div><div class="hint">The checkout itself, or any folder in it (project_18, a client repository...).</div></div></div>
+    <div class="field" style="grid-template-columns:130px 1fr"><label>Name</label><div><input class="in mono" id="nfname" placeholder="client_project" value="${esc(nf.name)}"><div class="hint">Will be <span class="mono">${esc(tilde(nf.parent))}/</span><span class="mono" id="nfprev">${esc(nf.name || "name")}</span>. Letters, digits, '.', '-' and '_'.</div></div></div>
+    <div class="field" style="grid-template-columns:130px 1fr"><label>Git</label><div class="toggle-row" style="padding:2px 0"><span class="switch ${nf.git ? "on" : ""}" id="nfgit" data-toggle role="switch"></span><div class="t"><b>Start a git repository</b><span>git init, nothing committed</span></div></div></div>`,
+    `<button class="btn ghost" data-act="close">Cancel</button><button class="btn primary" data-act="new-folder-ok">Create and set it up</button>`);
+  const n = document.getElementById("nfname"); n.addEventListener("input", () => { document.getElementById("nfprev").textContent = n.value || "name"; });
+  n.addEventListener("keydown", e => { if (e.key === "Enter") act("new-folder-ok").catch(() => {}); });
+}
+function copy(text) { navigator.clipboard?.writeText(text).then(() => toast("Copied", text.length > 70 ? text.slice(0, 70) + "..." : text), () => toast("Copy this", text, "warn")); }
+
+// ── events ──────────────────────────────────────────────────────────────
+document.addEventListener("click", async e => {
+  document.getElementById("ctx")?.remove();
+  const tg0 = e.target.closest("[data-tog]"); if (tg0) { e.stopPropagation(); const k = tg0.dataset.tog; S.open[k] = !S.open[k]; renderSide(); focusNode(k); return; }
+  const cp = e.target.closest("[data-copy]"); if (cp) return copy(cp.dataset.copy);
+  const c = e.target.closest("[data-ctx]"); if (c) { e.stopPropagation(); const r = c.getBoundingClientRect(); return ctxMenu(c.dataset.ctx, r.left, r.bottom + 4); }
+  const sec = e.target.closest("[data-section]"); if (sec) { S.section = sec.dataset.section; return ({ explorer: () => go("home"), databases: () => go("databases"), agents: () => go("agents"), versions: () => go("versions"), picker: () => go("picker"), settings: () => go("settings") })[S.section](); }
+  const tab = e.target.closest("[data-tab]"); if (tab) { S.tab = tab.dataset.tab; render(); if (S.tab === "file") { const p = P(S.sel.id); api(`card?file=${encodeURIComponent(p.card)}`).then(r => { const el = document.getElementById("cardfile"); if (el) el.textContent = r.text; }); } return; }
+  const tg = e.target.closest("[data-toggle]"); if (tg) { tg.classList.toggle("on"); return; }
+  const nv = e.target.closest("[data-nfv]"); if (nv) { nfKeep(); const was = S.data.versions[S.nf.v].chosen; S.nf.v = nv.dataset.nfv; if (S.nf.parent === was) S.nf.parent = S.data.versions[S.nf.v].chosen; return nfModal(); }
+  const pk = e.target.closest("[data-pick]"); if (pk) { pk.parentElement.querySelectorAll("button").forEach(b => b.classList.remove("on")); pk.classList.add("on"); return; }
+  const li = e.target.closest("[data-list]"); if (li) { const [key, val] = li.dataset.list.split("."); const arr = S.draft[key];
+    const i = arr.indexOf(val); if (i >= 0) arr.splice(i, 1); else arr.push(val); return render(); }
+  const sw = e.target.closest("[data-sw]"); if (sw && S.draft) { const [a, b] = sw.dataset.sw.split("."); if (b) S.draft[a][b] = !S.draft[a][b]; else S.draft[a] = !S.draft[a]; return render(); }
+  const wsw = e.target.closest("[data-wiz-item]"); if (wsw) { const w = wiz(), key = wsw.dataset.wizItem, i = w.items.indexOf(key); if (i >= 0) w.items.splice(i, 1); else w.items.push(key); return render(); }
+  const asw = e.target.closest("[data-agent-sw]"); if (asw) { asw.classList.add("busy"); const [id, it] = asw.dataset.agentSw.split("."); const ag = S.data.agents.find(z => z.id === id); const r = await api("agent", { agent: id, what: it, on: !ag.items[it] }); toast(`${ITEM[it][0]} ${!ag.items[it] ? "on" : "off"} for ${ag.name}`, (r.out || "").trim().split("\n").slice(-1)[0] || "Restart the agent to load it.", r.rc ? "bad" : ""); return load(true); }
+  const set = e.target.closest("[data-set]"); if (set && S.draft) { const [key, v] = set.dataset.set.split("="); S.draft[key] = v; return render(); }
+  const rm = e.target.closest("[data-rm-addon]"); if (rm) { S.draft.custom.splice(+rm.dataset.rmAddon, 1); return render(); }
+  const a = e.target.closest("[data-act]"); if (a && a.closest(".palette")) { e.preventDefault(); close(); return act(a.dataset.act, e).catch(() => {}); }
+  if (a) { e.preventDefault(); const b = a.matches("button, .icon-btn") ? a : null; b && b.classList.add("busy"); act(a.dataset.act, e).catch(() => {}).finally(() => b && b.classList.remove("busy")); }
+});
+document.addEventListener("contextmenu", e => { const n = e.target.closest("[data-ctxmenu]"); if (n) { e.preventDefault(); ctxMenu(n.dataset.ctxmenu, e.clientX, e.clientY); } });
+function focusNode(key) { const n = document.querySelector(`#side .node[data-key="${CSS.escape(String(key))}"]`); if (n) n.focus(); }
+function moveFocus(items, cur, d) { const i = items.indexOf(cur); const nx = items[Math.max(0, Math.min(items.length - 1, (i < 0 ? -1 : i) + d))]; if (nx) { nx.focus(); nx.scrollIntoView({ block: "nearest" }); } }
+document.addEventListener("keydown", e => {
+  const t = e.target, arrows = ["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(e.key);
+  if (arrows && t.closest && t.closest("#ctx")) { e.preventDefault(); return moveFocus([...document.querySelectorAll("#ctx button")], t, e.key === "ArrowUp" ? -1 : 1); }
+  if (arrows && t.classList && t.classList.contains("node") && t.closest("#side")) {
+    e.preventDefault();
+    if (e.key === "ArrowRight" && t.dataset.key && !S.open[t.dataset.key] && t.querySelector(".chev")) { S.open[t.dataset.key] = true; renderSide(); return focusNode(t.dataset.key); }
+    if (e.key === "ArrowLeft" && t.dataset.key && S.open[t.dataset.key]) { S.open[t.dataset.key] = false; renderSide(); return focusNode(t.dataset.key); }
+    return moveFocus([...document.querySelectorAll("#side .node[tabindex]")], t, e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1);
+  }
+  if (arrows && t.closest && t.closest(".modal") && (t.classList.contains("radio-card") || t.classList.contains("node"))) {
+    e.preventDefault(); return moveFocus([...document.querySelectorAll(".modal .radio-card[tabindex], .modal .node[tabindex]")], t, e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 1);
+  }
+  if ((e.key === " " || e.key === "Enter") && t.classList && t.classList.contains("switch")) { e.preventDefault(); t.click(); return; }
+  if (e.key === "Enter" && t.classList && (t.classList.contains("radio-card") || (t.classList.contains("node") && t.closest(".modal")))) { e.preventDefault(); t.click(); return; }
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); palette(); }
+  if (e.key === "Escape") { close(); document.getElementById("ctx")?.remove(); }
+  if (e.key === "Enter" && e.target.classList.contains("node")) e.target.click();
+});
+function bindForms() {
+  document.querySelectorAll(".switch[role=switch]:not(.locked):not([tabindex]), .radio-card:not([tabindex])").forEach(el => { el.tabIndex = 0; });
+  document.querySelectorAll("[data-bind]").forEach(el => el.addEventListener("input", () => {
+    const [a, b] = el.dataset.bind.split("."); if (b) S.draft[a][b] = el.value; else S.draft[a] = el.value;
+    const prev = document.getElementById("cardprev"), p = P(S.sel.id); if (prev && p) prev.innerHTML = cardPreview(p);
+  }));
+}
+const [r0, i0, m0] = location.hash.slice(1).split("/");
+if (r0) { S.sel = { route: r0, id: i0, mod: m0 }; if (["databases", "agents", "versions", "picker", "settings"].includes(r0)) S.section = r0; if (r0 === "agent") S.section = "agents"; }
+load().catch(e => { document.getElementById("main").innerHTML = `<div class="page"><div class="note warn">Could not read this machine: ${esc(e.message)}</div></div>`; });
+</script>
+</body>
+</html>

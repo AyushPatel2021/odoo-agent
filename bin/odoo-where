@@ -1,0 +1,10 @@
+#!/usr/bin/env python3
+"""odoo-where: kept for scripts and skills that call it. Same output, now served by `odoo-agent where`."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+from odoo_agent.cli import main  # noqa: E402
+
+argv = sys.argv[1:]
+sys.exit(main(["info"] + [a for a in argv if a != "--info"] if (not argv or "--info" in argv) else ["where"] + argv))

@@ -1,0 +1,1333 @@
+#!/usr/bin/env python3
+"""odoo-check: catch Odoo mistakes in the lines you ADDED, before they reach a server.
+
+  odoo-check                 every changed/untracked file in the current git repo (no git: every module under cwd)
+  odoo-check <file|folder>...  those files, every file of a folder (added lines from git diff; whole file if not in git)
+  odoo-check --since <rev>   lines added since <rev> (e.g. origin/main: the whole branch before a PR)
+  odoo-check --patch <file>  judge a proposed diff (or a markdown answer holding ```diff blocks) WITHOUT applying
+                             it: the touched files are patched in a temp copy, the repo is not modified
+
+Cross-file checks (odoo_agent/verify.py): view fields exist on the view's model, new files are imported /
+in the manifest, new models have access rows, refs and view fields come from modules in depends.
+
+ERROR = breaks on this Odoo version.  WARN = senior-dev rule (skills/odoo/references/senior.md).
+Project-only rules are OFF unless the project card turns them on with `rules: placement,mid-list,ticket`
+(e.g. a repo where branches are cherry-picked): placement = new fields at the top / new methods at the
+bottom, mid-list = registration lists append at the end, ticket = '# Ticket #NNNN:' on new code.
+Version, card and model index come from odoo-where (same folder). Exit 1 when anything is found.
+"""
+import ast
+import json
+import os
+import re
+import subprocess
+import sys
+
+BASE = "HEAD"
+HERE = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from odoo_agent import project as _project, scan_py as _scan_py  # noqa: E402
+from odoo_agent.index import Index as _Index  # noqa: E402
+from odoo_agent.verify import cross as _cross  # noqa: E402
+from odoo_agent.version_facts import access_hint  # noqa: E402
+from odoo_agent.check_patch import patched, recount  # noqa: E402,F401
+from odoo_agent.waivers import how, waive  # noqa: E402
+
+
+class ow:  # the few helpers this script used from the old odoo-where, now from the shared package
+    find_card = staticmethod(_project.find_card)
+    find_source = staticmethod(_project.find_source)
+    odoo_version = staticmethod(_project.odoo_version)
+    resolve_roots = staticmethod(_project.resolve_roots)
+    _str_list = staticmethod(_scan_py.str_list)
+
+    @staticmethod
+    def load(src, roots):
+        ix = _Index(src, roots, quiet=True)
+        return {"classes": [{"model": r[0]} for r in ix.q("select distinct c.model from classes c join active a using(root, module)")]}
+
+REQ_COMMENT = re.compile(r"(?:#|//|<!--).*?(\(R\d{1,2}(?:,\s*R\d{1,2})*\)|\bR\d{1,2}:)")
+STATUS_HEX = re.compile(r"#(?:dc3545|fd7e14|ffc107|28a745|198754)\b", re.I)
+PROJECT_RULES = {"placement", "mid-list", "ticket", "dash", "banner", "migration", "help"}   # house rules: only when a project card turns them on (rules:); help= tooltips too (only complex fields need one)
+DASH = re.compile("[—–]")
+TICKET = re.compile(r"#.*\b(Ticket|Task)\b\s*#?\d+", re.I)
+# `user_agent_env['x']` is a dict whose name ends in env, not an Odoo env: the word must start at `env`
+ENV_MODEL = re.compile(r"""(?<!\w)env\[\s*['"]([\w.]+)['"]\s*\]""")
+
+
+# ── git: which lines are new ──────────────────────────────────────────────────
+
+def _history():
+    from odoo_agent import history      # the private change history of a folder without git
+    return history
+
+
+def git(cwd, *args):
+    r = subprocess.run([*_history().git_cmd(cwd), *args], capture_output=True, text=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def added_lines(path, nlines):
+    d = os.path.dirname(path)
+    if git(d, "rev-parse", "--show-toplevel") is None or git(d, "ls-files", "--error-unmatch", path) is None:
+        return set(range(1, nlines + 1))  # not in git / untracked: everything is new
+    if git(d, "rev-parse", "--verify", "-q", "HEAD") is None:
+        return set(range(1, nlines + 1))  # no commit yet: every line is new
+    out = git(d, "diff", "-U0", BASE, "--", path) or ""
+    lines = set()
+    for m in re.finditer(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@", out, re.M):
+        start, n = int(m.group(1)), int(m.group(2) or 1)
+        lines.update(range(start, start + n))
+    return lines
+
+
+def recent_base(cwd):
+    """Commits not pushed to any remote are still your work (a model or a user commits, then verifies): compare
+    with the commit before the oldest unpushed one (the empty tree if the whole history is local)."""
+    if _history().project_root(cwd):    # a private history is never pushed: its last snapshot is the base
+        return "HEAD"
+    local =(git(cwd, "rev-list", "HEAD", "--not", "--remotes") or "").split()
+    if not local:
+        return "HEAD"
+    # commits made before this agent session began are not its change (a local-only repo whose one commit is the
+    # existing module: every old line came back as the agent's, and it set out to fix them). The MCP server knows when
+    # the session started
+    try:
+        start = float(os.environ.get("ODOO_AGENT_SESSION_START") or 0)
+    except ValueError:
+        start = 0
+    if start:
+        times = (git(cwd, "log", "--format=%H %ct", f"-{len(local)}", "HEAD") or "").split("\n")
+        older = next((h for h, _s, t in (ln.partition(" ") for ln in times if ln) if t.isdigit() and int(t) < start), None)
+        if older:
+            return older
+    # an imported snapshot (a copied repo, a first commit of an existing project) is not "your change"
+    touched = set((git(cwd, "log", "--name-only", "--pretty=format:", f"-{len(local)}", "HEAD") or "").split())
+    if len(touched) > 200:
+        return "HEAD"
+    parent = (git(cwd, "rev-parse", "--verify", "-q", f"{local[-1]}^") or "").strip()
+    if parent:
+        return parent
+    empty = subprocess.run([*_history().git_cmd(cwd), "hash-object", "-w", "-t", "tree", "/dev/null"], capture_output=True, text=True)
+    return empty.stdout.strip() or "HEAD"
+
+
+CHECKED = (".py", ".xml", ".js", ".csv", ".scss")
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"   # git's empty tree: "every line is new"
+
+
+def folder_files(d):
+    """Every file odoo-check reads under a folder (a module, or a folder of modules)."""
+    out = []
+    for root, dirs, files in os.walk(d):
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in ("__pycache__", "node_modules"))
+        out += [os.path.join(root, f) for f in sorted(files) if f.endswith(CHECKED)]
+    return out
+
+
+def module_files(cwd):
+    """No git: every file of every module under cwd (cwd itself, or the module folders below it), or of the module
+    cwd is inside (run from its views/ folder it found nothing)."""
+    d = cwd
+    while d != os.path.dirname(d) and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+        d = os.path.dirname(d)
+    if os.path.isfile(os.path.join(d, "__manifest__.py")):
+        return folder_files(d)
+    out = []
+    for root, dirs, files in os.walk(cwd):
+        dirs[:] = sorted(x for x in dirs if not x.startswith(".") and x not in ("__pycache__", "node_modules"))
+        if "__manifest__.py" in files:
+            out += folder_files(root)
+            dirs[:] = []
+    return out
+
+
+def new_untracked(top, names):
+    """Untracked files that are this session's work. A project folder sitting untracked inside the checkout (and
+    other versions' modules beside it) made every one of its files 'changed': ~400 findings, none in the edited file.
+    Only files written since the agent session began (the MCP server knows when), or, without that, since the last
+    8 hours when the untracked tree is big, and then never a module made for another Odoo version."""
+    import time
+    try:
+        start = float(os.environ.get("ODOO_AGENT_SESSION_START") or 0)
+    except ValueError:
+        start = 0
+    big = len(names) > 200                            # a whole untracked tree, not a module being written
+    if not start and big:
+        start = time.time() - 8 * 3600
+    # (a module being migrated still carries its old version: the version rule is for a big untracked tree only)
+    major = ow.odoo_version(top).split(".")[0] if big and ow.find_source(top) else ""
+    out, other = [], {}
+    for n in names:
+        p = os.path.join(top, n)
+        try:
+            if start and os.path.getmtime(p) < start:
+                continue
+        except OSError:
+            continue
+        d = os.path.dirname(p)
+        while d.startswith(top) and d != top and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+            d = os.path.dirname(d)
+        if d not in other:
+            ver = ""
+            if os.path.isfile(os.path.join(d, "__manifest__.py")):
+                m = re.search(r"""['"]version['"]\s*:\s*['"](\d+)\.0\.""", open(os.path.join(d, "__manifest__.py"),
+                                                                              errors="ignore").read())
+                ver = m.group(1) if m else ""
+            other[d] = bool(major and ver and ver != major)
+        if not other[d]:
+            out.append(n)
+    return out
+
+
+def changed_files(cwd):
+    top = (git(cwd, "rev-parse", "--show-toplevel") or "").strip()
+    if not top:
+        # outside git nothing says what changed: check every module here (a bare run used to check nothing)
+        return module_files(cwd)
+    files = (git(top, "diff", "--name-only", BASE) or "").split()
+    files += (git(top, "diff", "--cached", "--name-only") or "").split()          # staged (also with no commit yet)
+    files += new_untracked(top, (git(top, "ls-files", "--others", "--exclude-standard") or "").split())
+    if git(top, "rev-parse", "--verify", "-q", "HEAD") is None:                  # no commit at all: everything is new
+        files += (git(top, "ls-files") or "").split()
+    return [os.path.join(top, f) for f in dict.fromkeys(files) if os.path.isfile(os.path.join(top, f))
+            and "__pycache__/" not in f and not f.endswith(".pyc")]
+
+
+# ── checks ────────────────────────────────────────────────────────────────────
+
+class Ctx:
+    def __init__(self, path):
+        self.path = os.path.abspath(path)
+        os.chdir(os.path.dirname(os.path.abspath(path)))
+        self.card = ow.find_card(os.getcwd())
+        self.src = ow.find_source(os.getcwd())
+        v = ow.odoo_version(self.src) if self.src else "?"
+        self.version = int(float(v)) if re.match(r"^\d+(\.\d+)?$", v) else 0
+        head = self.card[0] if self.card else {}
+        self.rules = {r.strip() for r in head.get("rules", "").split(",") if r.strip()}
+        if self.rules & {"on", "all"}:          # the panel's "Project-only checks" switch writes `rules: on`
+            self.rules = set(PROJECT_RULES)
+        self.tickets = "ticket" in self.rules
+        self._models = None
+
+    def field_exists(self, cls, name):
+        """Is this an override of a field the inherited model already has (it keeps its help=)?"""
+        inherit = next((s.value for s in cls.body if isinstance(s, ast.Assign) and len(s.targets) == 1
+                        and isinstance(s.targets[0], ast.Name) and s.targets[0].id == "_inherit"), None)
+        models = ow._str_list(inherit) if inherit is not None else []
+        if not self.src or not models:
+            return False
+        from odoo_agent.cmd_where import member_hits
+        from odoo_agent.verify import index_for
+        try:
+            ix = index_for(self.path)
+            return bool(ix) and any(h["kind"] != "method" and not os.path.samefile(h["file"], self.path)
+                                    for h in member_hits(ix, models[0], name)[0] if h["file"] and os.path.exists(h["file"]))
+        except Exception:  # noqa: BLE001  (no index: keep the warning)
+            return False
+
+    def unknown_model(self, name, what):
+        """A model of the module being written whose file is not there yet: say so, no 'real name' hunt."""
+        from odoo_agent.verify import module_of
+        from odoo_agent.own_module import PENDING, belongs
+        if belongs(name, module_of(self.path)):
+            return f"{what} {name!r} does not exist yet: {PENDING} (write its model file, or use the name you did write)"
+        return None
+
+    def model_exists(self, name):
+        if not self.src:
+            return True
+        if self._models is None:            # the same index as the cross-file checks (it holds the edited module)
+            from odoo_agent.verify import index_for
+            ix = index_for(self.path)
+            self._models = {r[0] for r in ix.q("select distinct c.model from classes c join active a using(root, module)")} if ix else set()
+        return name in self._models or not self._models or name.startswith(self._dynamic_prefixes())
+
+    def _dynamic_prefixes(self):
+        """Models the module builds in a loop (`_name = f'export.{name}'`): any name with that prefix exists."""
+        if not hasattr(self, "_prefixes"):
+            from odoo_agent.verify import module_of
+            moddir, found = module_of(self.path), set()
+            for dp, _d, files in os.walk(moddir or os.devnull):
+                for f in files:
+                    if f.endswith(".py"):
+                        found.update(re.findall(r"""^\s*_name\s*=\s*f['"]([\w.]+)\{""",
+                                                open(os.path.join(dp, f), encoding="utf-8", errors="ignore").read(), re.M))
+            self._prefixes = tuple(found)
+        return self._prefixes
+
+
+def has_ticket(lines, added, ln):
+    """A ticket comment in the contiguous added block that contains line ln, or the line just above it."""
+    i = ln
+    while i >= 1 and (i in added or i == ln):
+        if TICKET.search(lines[i - 1]):
+            return True
+        i -= 1
+    return any(TICKET.search(lines[j - 1]) for j in range(max(i, 1), min(ln + 3, len(lines)) + 1))
+
+
+# a commit / rollback that guards itself the core way, a few lines up (account_edi _can_commit, mail
+# _notify_progress, stock use_new_cursor, voip `if not config["test_enable"]`)
+COMMIT_GUARD = re.compile(r"use_new_cursor|batch_commits|auto_commit|with_commit|_can_commit|commit_progress|_notify_progress|"
+                          r"in_test_mode|current_test|test_enable|\btesting\b|test_mode|"
+                          # an opt-in flag the caller sets (gamification `if context.get('commit_gamification')`,
+                          # l10n_ar_edi `if not context.get('l10n_ar_invoice_skip_commit')`)
+                          r"\bif\b[^\n]*commit")
+
+
+def _cron_methods(path):
+    """method names an ir.cron of the module runs (`model.<name>()` in its xml)."""
+    d = os.path.dirname(os.path.abspath(path))
+    while d != "/" and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+        d = os.path.dirname(d)
+    if d not in _CRONS:
+        names = set()
+        for dp, _d, files in os.walk(d if d != "/" else os.devnull):
+            for f in files:
+                if f.endswith(".xml"):
+                    try:
+                        names |= set(re.findall(r"\bmodel\.(\w+)\(", open(os.path.join(dp, f), encoding="utf-8", errors="ignore").read()))
+                    except OSError:
+                        pass
+        _CRONS[d] = names
+    return _CRONS[d]
+
+
+_CRONS = {}
+
+
+def _commit_owned(path, lines, ln, tree):
+    """Is the cr.commit() / rollback() at ln one whose code owns the transaction (the shapes core uses)?"""
+    if "/tests/" in path:      # TransactionCase raises on commit/rollback: a test that does it has its own cursor
+        return True
+    if COMMIT_GUARD.search("\n".join(lines[max(0, ln - 12):ln])):
+        return True
+    if tree is None:
+        return False
+    fn, loops, handler, withs = None, [], None, []
+    for n in ast.walk(tree):
+        if not getattr(n, "end_lineno", None) or not n.lineno <= ln <= n.end_lineno:
+            continue
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and (fn is None or n.lineno > fn.lineno):
+            fn = n
+        elif isinstance(n, (ast.For, ast.While)):
+            loops.append(n)
+        elif isinstance(n, ast.ExceptHandler):
+            handler = n
+        elif isinstance(n, (ast.With, ast.AsyncWith)):
+            withs.append(n)
+    # a scheduled job commits its progress (snailmail _snailmail_cron, google_calendar _sync_all_google_calendar)
+    if fn and (fn.name.startswith("_cron") or fn.name in _cron_methods(path)):
+        return True
+    # per-record commit in a batch loop with try / except: one failure keeps the work already done (l10n_cl_edi)
+    if any(isinstance(x, ast.Try) and x.handlers for lp in loops for x in ast.walk(lp)):
+        return True
+    # a commit per record of a loop over a search(): a batch over the whole table, not the user's selection
+    # (l10n_cl_edi _l10n_cl_ask_dte_status, run by its cron)
+    if any(isinstance(lp, ast.For) and re.search(r"\.search\(", ast.unparse(lp.iter)) for lp in loops) and "commit()" in lines[ln - 1]:
+        return True
+    # a cursor the code opened itself (`with self.env.registry.cursor() as cr: ... cr.commit()`, iap_extract
+    # send_batch_for_digitization; l10n_ro_edi _l10n_ro_edi_log_message): its own transaction, not the caller's
+    if any(re.search(r"\.cursor\(", ast.unparse(i.context_expr)) for w in withs for i in w.items):
+        return True
+    # a controller discarding its own request (web_studio report.py: rollback after a sandboxed eval), or committing
+    # so authenticate() on its new cursor sees the user just made (auth_signup, auth_oauth)
+    if "/controllers/" in path and ("rollback()" in lines[ln - 1] or fn and "authenticate(" in "\n".join(lines[ln:fn.end_lineno])):
+        return True
+    # rollback of a failed step in an except: in a function that commits its work (a batch job), in a controller or
+    # a command (cli/) that answers the error itself (sale_pdf_quote_builder upload_document, populate cli), or in a
+    # handler that raises / exits anyway, so the transaction was lost either way (account_online_synchronization)
+    seg = "\n".join(lines[fn.lineno - 1:fn.end_lineno]) if fn else ""
+    last = handler.body[-1] if handler else None
+    if handler and "rollback()" in lines[ln - 1] and (
+            re.search(r"/(controllers|cli)/", path) or re.search(r"\bcr\.commit\(\)", seg) or isinstance(last, ast.Raise)
+            or isinstance(last, ast.Expr) and re.match(r"(sys\.)?exit\(", ast.unparse(last.value))):
+        return True
+    return False
+
+
+def check_py(path, lines, added, ctx, out):
+    try:
+        tree = ast.parse("\n".join(lines))
+    except SyntaxError:
+        tree = None
+    # lines of docstrings / bare strings (an `env['x']` example in a docstring is text), and the lines of real
+    # methods (a local helper named name_get inside a test is not the removed ORM method)
+    doc_lines, methods = set(), set()
+    for n in ast.walk(tree) if tree else ():
+        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str):
+            doc_lines.update(range(n.lineno, (n.end_lineno or n.lineno) + 1))
+        if isinstance(n, ast.ClassDef):
+            methods.update(d.lineno for d in n.body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)))
+    old_rg = {c.lineno for c in ast.walk(tree) if isinstance(c, ast.Call) and getattr(c.func, "attr", getattr(c.func, "id", ""))
+              == "read_group" and any(k.arg in ("fields", "lazy", "orderby") for k in c.keywords)} if tree else set()
+    for ln in sorted(added):
+        text = lines[ln - 1] if ln <= len(lines) else ""
+        code = text.split("#", 1)[0]
+        if DASH.search(code):
+            out.append((ln, "WARN", "dash", "em/en dash in a string: use a colon in user-facing text"))
+        # 20 made read_group(domain, groupby, aggregates) the public API again: only the old signature (fields= /
+        # lazy= / orderby=) is the deprecated one there (l10n_fr_reports aspone wizard reads read_group([...], [...]))
+        if ctx.version >= 19 and re.search(r"(?<![\w.])read_group\(|\.read_group\(", code) and "def read_group" not in code \
+                and (ctx.version < 20 or tree is None or ln in old_rg):
+            out.append((ln, "WARN", "read_group", "read_group is deprecated in 19+: use _read_group / formatted_read_group"))
+        if ctx.version >= 19 and re.search(r"^\s*_sql_constraints\s*=", code):
+            out.append((ln, "ERROR", "sql_constraints", "_sql_constraints is IGNORED in 19+: use models.Constraint"))
+        if ctx.version >= 18 and re.search(r"def name_get\(", code) and (tree is None or ln in methods):
+            out.append((ln, "ERROR", "name_get", "name_get is gone in 18+: use _compute_display_name"))
+        if ctx.version >= 20 and re.search(r"odoo\.osv\b.*expression|from odoo\.osv import expression", code):
+            out.append((ln, "ERROR", "expression", "odoo.osv.expression is gone in 20: use odoo.fields.Domain"))
+        elif ctx.version == 19 and re.search(r"from odoo\.osv import expression|osv\.expression", code):
+            out.append((ln, "WARN", "expression", "odoo.osv.expression is deprecated in 19: use odoo.fields.Domain"))
+        if 0 < ctx.version <= 18 and re.search(r"\bmodels\.(Constraint|Index|UniqueIndex)\(|\bfields\.Domain\b|from odoo\.fields import Domain", code):
+            out.append((ln, "ERROR", "too-new", "models.Constraint/Index and fields.Domain only exist from 19: use _sql_constraints / expression.AND"))
+        justified = "#" in text or (ln > 1 and lines[ln - 2].strip().startswith("#"))
+        # a comment just above the statement justifies it too (auth_oauth main.py: two comment lines, then the call)
+        justified = justified or any(x.strip().startswith("#") for x in lines[max(0, ln - 4):ln - 1])
+        if re.search(r"\bcr\.(commit|rollback)\(\)", code) and not justified and ln not in doc_lines \
+                and not _commit_owned(path, lines, ln, tree):
+            out.append((ln, "WARN", "commit", "cr.commit()/rollback(): the framework owns the transaction; use a savepoint, or justify it in a comment"))
+        # the decorator decides, not the parameter name (crm calendar.py: @api.model_create_multi def create(self, vals))
+        deco = " ".join(lines[max(0, ln - 4):ln - 1])
+        if re.search(r"def create\(self,\s*vals\)", code) and "model_create_multi" not in deco:
+            out.append((ln, "WARN", "create-multi", "create(self, vals): use @api.model_create_multi def create(self, vals_list)"))
+        # guarded commit idiom (if auto_commit: cr.commit()) is fine
+        if re.search(r"\bcr\.(commit|rollback)\(\)", code) and not justified and re.search(r"\bif\s+\w*commit\w*", lines[ln - 2] if ln > 1 else ""):
+            out = [o for o in out if not (o[0] == ln and o[2] == "commit")]
+        for m in ENV_MODEL.finditer(code if ln not in doc_lines else ""):
+            name = m.group(1)
+            # a model a test creates at runtime (x_bananas through ir.model), an environment variable (DISPLAY), or
+            # a key of a plain dict named env (`env['interactive']`, the credential env of _check_credentials):
+            # a model name without a dot read from a bare `env` is a dict key, not a model; `.env['x']` still counts
+            if name.startswith("x_") and "/tests/" in path or name.isupper() or \
+                    "." not in name and not re.search(r"\.\s*$", code[:m.start()]):
+                continue
+            # the file checks the registry for it (`if 'google.drive.config' in self.env:`, env.get('x'))
+            if not ctx.model_exists(name) and re.search(rf"""['"]{re.escape(name)}['"]\s+in\s+[\w.]*env\b|env\.get\(\s*['"]{re.escape(name)}['"]""", "\n".join(lines)):
+                continue
+            if not ctx.model_exists(name):
+                out.append((ln, "ERROR", "unknown-model", ctx.unknown_model(name, "model") or f"model {name!r} does not exist here: find the real name with odoo_where (or `odoo-agent where --grep`) and use it"))
+    try:
+        tree = ast.parse("\n".join(lines))
+    except SyntaxError as e:
+        out.append((e.lineno or 1, "ERROR", "syntax", str(e.msg)))
+        return
+    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
+        defs = [s for s in cls.body if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef))]
+        for st in cls.body:
+            if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name) \
+                    and st.targets[0].id == "_inherit" and st.lineno in added:
+                for name in ow._str_list(st.value) or []:
+                    if not ctx.model_exists(name):
+                        out.append((st.lineno, "ERROR", "unknown-model", ctx.unknown_model(name, "_inherit") or f"_inherit {name!r} does not exist here: use the real model name (odoo_where) or add the module that defines it to depends"))
+            is_field = (isinstance(st, ast.Assign) and isinstance(st.value, ast.Call)
+                        and isinstance(st.value.func, ast.Attribute) and isinstance(st.value.func.value, ast.Name)
+                        and st.value.func.value.id == "fields")
+            if is_field and st.lineno in added:
+                kws = {k.arg for k in st.value.keywords}
+                if not kws & {"help", "related", "selection_add"} and not ctx.field_exists(cls, st.targets[0].id):
+                    out.append((st.lineno, "WARN", "help", f"new field {st.targets[0].id!r} has no help= (style only, not a crash): add help=\"what it is for\""))
+                # help-needed (on by default, unlike the house rule above): a number, flag, choice, date, computed or
+                # settings field whose name alone does not say what it does (blind readers listed ring_timeout,
+                # temperature, sla_deadline, resolution_type... in nearly every module)
+                ftype = st.value.func.attr
+                # a money field's unit is its currency, and a date named *date* says what it is (repair_sent_date): 66
+                # tooltip warnings buried a module's real errors; sla_deadline (no "date" in the name) still asks
+                plain = ftype == "Monetary" or ftype in ("Date", "Datetime") and "date" in st.targets[0].id
+                # OCA: no help= rule, and a migration must not touch unchanged fields (its guidelines)
+                if not kws & {"help", "related", "selection_add"} and not ctx.field_exists(cls, st.targets[0].id) and not plain \
+                        and not _project.is_oca(path) and (
+                        ftype in ("Boolean", "Selection", "Integer", "Float", "Monetary", "Date", "Datetime")
+                        or "compute" in kws or _model_name(cls) == "res.config.settings") and not _core_file(path, ctx):
+                    out.append((st.lineno, "WARN", "help-needed", f"new field {st.targets[0].id!r} ({ftype}) has no "
+                                "help=: say what it means and its unit (days, %, hours), the tooltip users see"))
+                # required-compute: a required stored field is NOT NULL, and only precompute=True fields are computed
+                # before the INSERT (models.py _add_precomputed_values): a create() that does not pass it fails (a
+                # build's 11 tests: NotNullViolation partner_id)
+                kv = {k.arg: k.value for k in st.value.keywords}
+                on = lambda k: isinstance(kv.get(k), ast.Constant) and kv[k].value is True  # noqa: E731
+                # (odoo/orm/models.py _create inserts DEFAULT, i.e. NULL, for a column not in the values; fields.py
+                # update_db_notnull sets NOT NULL on a required stored field, computed or not). Unless the class's own
+                # create() / default_get() fills it (purchase.order.line: _prepare_add_missing_fields)
+                fname = st.targets[0].id
+                fills = any(d.name in ("create", "default_get") and re.search(
+                    rf"['\"]{fname}['\"]|_prepare_add_missing_fields", "\n".join(lines[d.lineno - 1:d.end_lineno])) for d in defs)
+                # no NOT NULL without a column (x2many), and an editable field (readonly=False) the form always sends
+                # (record.js _getChanges skips readonly fields only): fine in a wizard (event_booth_sale
+                # event_booth_configurator, project_helpdesk convert wizards), or when every python create() of
+                # the module passes it
+                x2m = st.value.func.attr in ("One2many", "Many2many")
+                # compute=False switches an inherited compute off: no compute at all (l10n_ch_hr_payroll_elm_transmission
+                # l10n_ch_caf.py insurance_code)
+                if isinstance(kv.get("compute"), ast.Constant) and kv["compute"].value is False:
+                    kv.pop("compute")
+                editable = isinstance(kv.get("readonly"), ast.Constant) and kv["readonly"].value is False
+                # ... or a form of the module makes it editable (readonly="state != 'draft'"): the client sends it, and
+                # the form asks for it as it is required (enterprise 19 hr_expense_stripe card name)
+                editable = editable or ("compute" in kv and on("required") and _view_editable(path, _model_name(cls), fname))
+                if editable and not x2m and "compute" in kv and on("store") and on("required") and not on("precompute") \
+                        and "default" not in kv and not fills:
+                    fills = any("Transient" in ast.unparse(b) for b in cls.bases) or \
+                        not _creates_without(path, _model_name(cls), fname)
+                # an Odoo test fixture module (test_performance, test_orm: category Hidden) is only created by its
+                # own tests, which pass the value
+                if "compute" in kv and on("store") and on("required") and not on("precompute") and "default" not in kv \
+                        and not fills and not x2m and not _test_fixture(path):
+                    out.append((st.lineno, "WARN", "required-compute", f"{st.targets[0].id!r} is required, stored and "
+                                "computed without precompute=True: the compute runs after the INSERT, so a create() that "
+                                f"does not pass {st.targets[0].id} fails the NOT NULL constraint (NotNullViolation). Add "
+                                "precompute=True (computed before the INSERT), or a default"))
+                if any(d.lineno < st.lineno for d in defs):
+                    out.append((st.lineno, "WARN", "placement", "new field below methods: move it to the field group at the top"))
+                comodel = next((a.value for a in st.value.args[:1] if isinstance(a, ast.Constant) and isinstance(a.value, str)), None)
+                comodel = next((k.value.value for k in st.value.keywords if k.arg == "comodel_name"
+                                and isinstance(k.value, ast.Constant)), comodel)
+                # a related field takes its comodel from the path: the ORM checks the written one only on a
+                # non-related field (odoo/fields.py setup_nonrelated; test_read_group models.py
+                # Many2many('bar_name', related='bar_id.base_ids'))
+                if st.value.func.attr in ("Many2one", "One2many", "Many2many") and comodel and not ctx.model_exists(comodel) \
+                        and "related" not in kv:
+                    out.append((st.lineno, "ERROR", "unknown-model", ctx.unknown_model(comodel, "comodel") or f"comodel {comodel!r} does not exist here: use the real model name (odoo_where) or add the module that defines it to depends"))
+                if ctx.tickets and not has_ticket(lines, added, st.lineno):
+                    out.append((st.lineno, "WARN", "ticket", "new field without a '# Ticket #NNNN:' comment"))
+        seen_defs = {}
+        for d in defs:
+            first = seen_defs.setdefault(d.name, d)
+            # a property's @x.setter / .getter / .deleter and @overload share the name by design
+            accessor = any(isinstance(x, ast.Attribute) and (x.attr == "overload" or x.attr in ("setter", "getter", "deleter")
+                                                             and isinstance(x.value, ast.Name) and x.value.id == d.name)
+                           or isinstance(x, ast.Name) and x.id == "overload" for x in d.decorator_list)
+            if first is not d and not accessor and (d.lineno in added or first.lineno in added):
+                out.append((d.lineno, "ERROR", "duplicate", f"method {d.name!r} is defined twice in class {cls.name} "
+                            f"(lines {first.lineno} and {d.lineno}): Python keeps only the last, the first is dead code. Merge them into one"))
+        for i, d in enumerate(defs):
+            if d.lineno not in added:
+                continue
+            if any(later.lineno not in added for later in defs[i + 1:]):
+                out.append((d.lineno, "WARN", "placement", f"new method {d.name!r} inserted mid-class: new methods go at the bottom"))
+            if ctx.tickets and not has_ticket(lines, added, (d.decorator_list[0].lineno if d.decorator_list else d.lineno)):
+                out.append((d.lineno, "WARN", "ticket", f"new method {d.name!r} without a '# Ticket #NNNN:' comment"))
+
+
+def crud_selection(src):
+    """Odoo 20 ir.access.csv operation values: CRUD_SELECTION of base/models/ir_access.py (keys, and the labels the CSV
+    import also accepts, case-insensitive: ir_fields.py _str_to_selection); the ordered subsets of 'crud' if unread."""
+    try:
+        text = open(os.path.join(src, "odoo", "addons", "base", "models", "ir_access.py"), encoding="utf-8").read()
+        pairs = re.findall(r"^\s+'(\w+)': '([^']*)',", text.split("CRUD_SELECTION = {", 1)[1].split("}", 1)[0], re.M)
+        if pairs:
+            return {k for k, _l in pairs} | {lab.lower() for _k, lab in pairs}
+    except (OSError, IndexError, TypeError):
+        pass
+    return {"".join(c for c, keep in zip("crud", bits) if keep) for bits in
+            [(a, b, c, d) for a in (0, 1) for b in (0, 1) for c in (0, 1) for d in (0, 1)]} - {""}
+
+
+def check_access_rows(lines, added, out, src=None):
+    """Odoo 20 ir.access.csv: operation is an ordered, non-empty subset of 'crud' (crud, cru, r ...), model_id is a
+    model NAME (crm.lead), not an xml id; a bad row fails the whole install ('not found in selection')."""
+    import csv
+    import io
+    rows = list(csv.reader(io.StringIO("\n".join(lines))))
+    if not rows:
+        return
+    head = [h.strip() for h in rows[0]]
+    col = {h: i for i, h in enumerate(head)}
+    valid = crud_selection(src)
+    for n, row in enumerate(rows[1:], 2):
+        if n not in added or not any(c.strip() for c in row) or row[0].lstrip().startswith("#"):
+            continue
+        op = row[col["operation"]].strip() if "operation" in col and col["operation"] < len(row) else ""
+        if "operation" in col and op not in valid and op.lower() not in valid:
+            out.append((n, "ERROR", "access-row", f"operation {op!r} is not valid: use an ordered subset of 'crud' "
+                                                  "(e.g. crud, cru, r): the install fails ('not found in selection')"))
+        model = row[col["model_id"]].strip() if "model_id" in col and col["model_id"] < len(row) else ""
+        if model.startswith("model_"):
+            out.append((n, "ERROR", "access-row", f"model_id {model!r} must be the model's NAME in ir.access.csv "
+                                                  "(e.g. crm.lead), not an xml id"))
+
+
+BOOL_WORDS = {"", "0", "1", "true", "false", "yes", "no"}
+
+
+def check_model_access_perms(lines, added, out):
+    """17-19 ir.model.access.csv: perm_* are booleans; any other value is an import error ('Unknown value ... for
+    boolean field', base/models/ir_fields.py _str_to_boolean, 17 :231; a ValueError is logged as type 'error',
+    odoo/models.py:1418, and convert_csv_import then stops the install, odoo/tools/convert.py:724)."""
+    import csv
+    import io
+    rows = list(csv.reader(io.StringIO("\n".join(lines))))
+    if not rows:
+        return
+    col = {h.strip(): i for i, h in enumerate(rows[0])}
+    for n, row in enumerate(rows[1:], 2):
+        if n not in added or not any(c.strip() for c in row):
+            continue
+        for k in ("perm_read", "perm_write", "perm_create", "perm_unlink"):
+            v = row[col[k]].strip() if k in col and col[k] < len(row) else ""
+            if v.lower() not in BOOL_WORDS:
+                out.append((n, "ERROR", "access-row", f"{k} {v!r} is not 1 / 0: the CSV import refuses it ('Unknown "
+                            "value for boolean field') and the install fails. Use 1 or 0"))
+
+
+def check_csv_rows(lines, added, out):
+    """Odoo loads every row of a CSV data file and has no comment syntax: a '# model_x' line became a 1-column row and
+    crashed the install (IndexError). Rows a little shorter / longer than the header are normal in core."""
+    import csv
+    import io
+    reader = csv.reader(io.StringIO("\n".join(lines)))     # quoted values may span lines: parse the file, not lines
+    rows, start = [], 1
+    try:
+        for row in reader:
+            rows.append((start, row))
+            start = reader.line_num + 1
+    except csv.Error:
+        return
+    if not rows or not rows[0][1]:
+        return
+    width = len(rows[0][1])
+    for i, row in rows[1:]:
+        if not any(c.strip() for c in row) or i not in added:
+            continue
+        if row[0].lstrip().startswith("#"):
+            out.append((i, "ERROR", "csv", "Odoo's CSV import has no comments: this line is loaded as a data row and the "
+                                           "install fails (IndexError). Remove it"))
+        elif len(row) == 1 and width > 2:
+            out.append((i, "ERROR", "csv", f"this row has 1 column, the header has {width}: not a data row (a note or a "
+                                           "broken line); the install fails. Remove it"))
+
+
+def check_manifest(path, lines, added, ctx, out):
+    try:
+        man = ast.parse("\n".join(lines)).body[0].value
+    except (SyntaxError, IndexError, AttributeError):
+        return
+    if not isinstance(man, ast.Dict):
+        return
+    lists = []
+    for k, v in zip(man.keys, man.values):
+        key = getattr(k, "value", None)
+        if key == "version" and v.lineno in added and len(added) < len(lines) - 1:   # a brand-new manifest is not a bump
+            out.append((v.lineno, "WARN", "version", "manifest version changed: needs explicit approval (ask the user before bumping it; leave it unchanged otherwise)"))
+        if key in ("data", "demo") and isinstance(v, ast.List):
+            lists.append((key, v.elts))
+        if key == "assets" and isinstance(v, ast.Dict):
+            lists += [(f"assets[{getattr(bk, 'value', '?')}]", bv.elts) for bk, bv in zip(v.keys, v.values) if isinstance(bv, ast.List)]
+            # 'assets': {} (or bundles of []) left after the module's last style / script file was deleted: blind
+            # readers count it as a leftover; core keeps one such manifest per version, so its own modules are skipped
+            if v.lineno in added and all(isinstance(bv, ast.List) and not bv.elts for bv in v.values):
+                from odoo_agent.odoo_verdicts import odoo_own
+                if not odoo_own(os.path.dirname(os.path.abspath(path)), ctx.src):
+                    out.append((v.lineno, "WARN", "empty-assets", "'assets' lists no file: delete the key from the "
+                                "manifest (an empty assets block is a leftover)"))
+    for name, elts in lists:
+        for i, e in enumerate(elts):
+            if e.lineno in added and any(x.lineno not in added for x in elts[i + 1:]):
+                out.append((e.lineno, "WARN", "mid-list", f"new {name} entry inserted mid-list: append at the END as one block"))
+
+
+def check_tail_append(path, lines, added, ctx, out, entry):
+    entries = [i for i, l in enumerate(lines, 1) if entry.search(l)]
+    for i, ln in enumerate(entries):
+        if ln in added and any(x not in added for x in entries[i + 1:]):
+            out.append((ln, "WARN", "mid-list", "new entry inserted mid-file: append at the END as one block"))
+
+
+def check_xml(path, lines, added, ctx, out):
+    # static/ holds OWL templates: attrs= there is a component prop, not the old view attribute
+    owl = "/static/" in path
+    # a file that is not well-formed (truncated, unclosed tag) must not pass with no finding at all; Odoo's parser
+    # refuses it (data file: the install stops; static template: the asset bundle fails)
+    # (an empty file or a test fixture is not judged: core keeps both, e.g. odoo18 website_sale_delivery_templates.xml)
+    import xml.parsers.expat
+    try:
+        if "".join(lines).strip() and "/tests/" not in path:
+            xml.parsers.expat.ParserCreate().Parse("\n".join(lines), True)
+    except xml.parsers.expat.ExpatError as e:
+        out.append((e.lineno or 1, "ERROR", "xml", f"not well-formed XML ({xml.parsers.expat.ErrorString(e.code)}, "
+                    f"column {e.offset + 1}): Odoo cannot parse this file. Fix the markup"))
+    for ln in sorted(added):
+        text = lines[ln - 1] if ln <= len(lines) else ""
+        if "<!--" in text:
+            continue
+        if not owl:
+            if ctx.version >= 18 and re.search(r"<tree\b", text):
+                out.append((ln, "ERROR", "tree", f"<tree> is gone in {ctx.version}: use <list>"))
+            if ctx.version >= 18 and re.search(r"""expr=["'][^"']*/tree\b""", text):
+                out.append((ln, "ERROR", "tree", f"xpath into //tree: views of {ctx.version} are <list>, so it cannot be located"))
+            if ctx.version == 17 and re.search(r"<list\b", text):
+                out.append((ln, "ERROR", "list", "<list> does not exist in 17: use <tree>"))
+            if ctx.version >= 17 and re.search(r"\s(attrs|states)=", text):
+                out.append((ln, "ERROR", "attrs", "attrs=/states= are gone in 17+: use invisible=/readonly=/required= expressions"))
+            if 'kanban-box' in text and ctx.version >= 18:
+                # 18 renders it with a deprecation warning, 19+ throws "Missing 'card' template"
+                out.append((ln, "ERROR" if ctx.version >= 19 else "WARN", "kanban-box",
+                            'kanban-box: use <t t-name="card"> (' + ("the kanban view does not open" if ctx.version >= 19 else "deprecated") + ")"))
+            if ctx.version == 17 and re.search(r't-name=["\']card["\']', text):
+                out.append((ln, "ERROR", "kanban-box", '17 kanban views need <t t-name="kanban-box">, not "card"'))
+            if ctx.version == 17 and re.search(r"<chatter\b", text):
+                out.append((ln, "ERROR", "chatter", '<chatter/> does not exist in 17 (the chatter does not show): use <div class="oe_chatter">'))
+            # a partner / user avatar built by hand (<img src="/web/image/res.partner/...">, its own SCSS): read blind
+            # it lost points in every answer against many2one_avatar; core 18+ never does it (17 still does)
+            if ctx.version >= 18 and re.search(r"""/web/image/res\.(?:partner|users)/|kanban_image\(\s*["']res\.(?:partner|users)["']""", text):
+                out.append((ln, "WARN", "avatar-img", 'a hand-built avatar image: use <field name="partner_id" '
+                            'widget="many2one_avatar"/> (users: many2one_avatar_user), as core does; it gives the '
+                            "name on hover and a placeholder when empty, with no own style"))
+            if re.search(r"""expr=["'][^"']*\w\[\d+\]""", text):
+                out.append((ln, "WARN", "xpath-position", "xpath anchored on position (e.g. group[2]): anchor on @name, the parent view changes"))
+        if DASH.search(text):
+            out.append((ln, "WARN", "dash", "em/en dash in XML text: use a colon in user-facing text"))
+        if 'class="alert' in text and "mb-0" in text:
+            out.append((ln, "WARN", "banner", "banner with mb-0: keep Bootstrap's default margin"))
+
+
+def _in_module(path):
+    d = os.path.dirname(path)
+    while d != "/":
+        if os.path.exists(os.path.join(d, "__manifest__.py")):
+            return True
+        d = os.path.dirname(d)
+    return False
+
+
+# ── what was already there: a finding on a line this change did not write, that the same rule also gives on the same
+# line text in the base version, is legacy the agent was not asked to touch (an edit of one line in an old file made
+# the whole-file import check demand a rewrite of an @api.multi nobody asked about). A module checked whole (--scope module, a migration: its manifest version is older than this Odoo, or the
+# session's request names it / asks to migrate, review or fix it: ODOO_AGENT_FULL_MODULES) keeps every finding ──
+FULL = False                  # --scope module: every finding of the files checked, old or new
+OLD = []                      # the findings left out as already there (said as a count, never hidden from the user)
+_IN_BASE = False
+
+
+def _full_module(path):
+    moddir = os.path.dirname(path)
+    while moddir != "/" and not os.path.isfile(os.path.join(moddir, "__manifest__.py")):
+        moddir = os.path.dirname(moddir)
+    if FULL or moddir == "/":
+        return True
+    if os.path.basename(moddir) in {m.strip() for m in os.environ.get("ODOO_AGENT_FULL_MODULES", "").split(",")}:
+        return True
+    try:                                              # 18.0.1.0 in a 20 checkout: it is being migrated
+        ver = str(ast.literal_eval(open(os.path.join(moddir, "__manifest__.py"), encoding="utf-8").read()).get("version", ""))
+        major = int(ver.split(".")[0]) if re.match(r"\d+\.0\.", ver) else 0
+        return 0 < major < Ctx(path).version
+    except Exception:  # noqa: BLE001  (an unreadable manifest: judge by lines as before)
+        return False
+
+
+def _base_import_fails(path, msg):
+    """The module at the base revision fails to import with the same error (a copy checked out once per base)."""
+    import hashlib
+    import tempfile
+    from odoo_agent.verify_import import import_result
+    d = os.path.dirname(path)
+    moddir = d
+    while moddir != "/" and not os.path.isfile(os.path.join(moddir, "__manifest__.py")):
+        moddir = os.path.dirname(moddir)
+    top = (git(d, "rev-parse", "--show-toplevel") or "").strip()
+    rev = (git(d, "rev-parse", "--verify", "-q", BASE + "^{commit}") or "").strip()
+    if not top or not rev or moddir == "/":
+        return False
+    rel = os.path.relpath(moddir, top)
+    dest = os.path.join(tempfile.gettempdir(), "odoo-agent-base", hashlib.sha1(f"{rev}|{moddir}".encode()).hexdigest()[:16])
+    copy = os.path.join(dest, os.path.basename(moddir))
+    if not os.path.isdir(copy):
+        os.makedirs(dest, exist_ok=True)
+        tar = subprocess.run([*_history().git_cmd(top), "archive", rev, rel], capture_output=True)
+        if tar.returncode:
+            return False
+        subprocess.run(["tar", "-x", "-C", dest, "--strip-components", str(rel.count(os.sep))], input=tar.stdout, capture_output=True)
+        if not os.path.isdir(copy):
+            return False
+    res = import_result(Ctx(path).src, copy)
+    return bool(res) and f"{res['type']}: {res['msg']}" in msg
+
+
+def drop_old(path, lines, added, vfs, found):
+    """found minus what was already there before the change (see above); OLD gets the dropped ones."""
+    global _IN_BASE
+    cand = [f for f in found if f[0] == path and f[1] not in added and 0 < f[1] <= len(lines)]
+    if _IN_BASE or not cand or len(added) >= len(lines) or _full_module(path):
+        return found
+    base = git(os.path.dirname(path), "show", f"{BASE}:./{os.path.basename(path)}")
+    if base is None:
+        return found
+    base_lines = base.split("\n")
+    _IN_BASE = True
+    try:
+        keys = {(f[3], base_lines[f[1] - 1].strip()) for f in check_file(path, base_lines, set(range(1, len(base_lines) + 1)),
+                                                                          {**(vfs or {}), path: base_lines})
+                if f[0] == path and 0 < f[1] <= len(base_lines)}
+    finally:
+        _IN_BASE = False
+    old = [f for f in cand if (f[3], lines[f[1] - 1].strip()) in keys
+           or f[3] == "import" and lines[f[1] - 1].strip() in {b.strip() for b in base_lines} and _base_import_fails(path, f[4])]
+    OLD.extend(old)
+    return [f for f in found if f not in old]
+
+
+def _asset_code(lines):
+    """Any code left in a style / script file once comments and blank lines are gone."""
+    text = re.sub(r"/\*.*?\*/", "", "\n".join(lines), flags=re.S)
+    return any(ln.strip() and not ln.strip().startswith("//") for ln in text.split("\n"))
+
+
+def _listed_asset(path, literal=False):
+    """The module's manifest names this file in 'assets' (itself or a glob that matches it; literal: itself only)."""
+    import fnmatch
+    d = os.path.dirname(path)
+    while d != "/" and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+        d = os.path.dirname(d)
+    try:
+        assets = ast.literal_eval(open(os.path.join(d, "__manifest__.py"), encoding="utf-8").read()).get("assets") or {}
+    except (OSError, ValueError, SyntaxError, AttributeError):
+        return False
+    rel = os.path.basename(d) + "/" + os.path.relpath(path, d).replace(os.sep, "/")
+    entries = [e[-1] if isinstance(e, (list, tuple)) else e for v in assets.values() for e in v]
+    # Odoo's '**/' also matches no folder at all (src/**/* lists src/x.scss); fnmatch alone needs one
+    return any(isinstance(e, str) and (e == rel or not literal and (fnmatch.fnmatch(rel, e)
+                                                                   or fnmatch.fnmatch(rel, e.replace("**/", ""))))
+               for e in entries)
+
+
+def check_file(path, lines=None, added=None, vfs=None):
+    path = os.path.abspath(path)
+    if not path.endswith((".py", ".xml", ".csv", ".js", ".scss", ".css")):
+        return []
+    raw = None
+    if lines is None:
+        try:
+            raw = open(path, "rb").read()
+        except OSError:
+            return []
+        # utf-8-sig: a BOM (Windows editors) would give a false ERROR [syntax] U+FEFF; Python and Odoo accept it
+        lines = raw.decode("utf-8-sig", errors="ignore").split("\n")
+    if not _in_module(path):
+        return []          # not Odoo addon code (scripts, tools, the agent itself): nothing to judge
+    ctx = Ctx(path)
+    if added is None:      # an audit (--scope module) reads committed code too: every line is the module's
+        added = set(range(1, len(lines) + 1)) if FULL else added_lines(path, len(lines))
+    out = []
+    # an asset this change emptied (comments at most) but still listed in the manifest: an empty file ships in the
+    # bundle (left behind by every layout fix that cleared a style file); no line was added, so it is judged before that return
+    if "/static/" in path and path.endswith((".scss", ".css", ".js")) and not _asset_code(lines) and _listed_asset(path):
+        base = git(os.path.dirname(path), "show", f"{BASE}:./{os.path.basename(path)}")
+        # no history to say this change emptied it, and only a glob reaches it: Odoo's stable branches empty a file
+        # instead of deleting it (documents_spreadsheet static/src/bundle/helpers.js, 0 bytes, under static/src/**/*)
+        if _asset_code(base.split("\n")) if base is not None else _listed_asset(path, literal=True):
+            return [(path, 1, "WARN", "empty-asset", "this file has no code left but the manifest still lists it in an "
+                     "asset bundle: delete the file and its line in __manifest__.py 'assets' (an empty file still ships)"
+                     + _dead_classes(path, base or ""))]
+    if not added:
+        return out
+    # a vendored library (static/lib, a minified build) is not the module's code: its paths are the library's own
+    # protocol (a Power BI SDK's postMessage routes read as 40 missing Odoo routes)
+    if "/static/lib/" in path or path.endswith((".min.js", ".min.css")):
+        return out
+    # status colours written as Bootstrap's own hex values in a widget: bg-danger / bg-warning / bg-success follow the
+    # theme and dark mode (three UI answers lost points for #fd7e14 / #dc3545 in their progress widget)
+    if "/static/" in path and "/static/lib/" not in path and path.endswith((".js", ".xml", ".scss", ".css")) \
+            and not _core_file(path, ctx):
+        for ln in sorted(added):
+            hexes = STATUS_HEX.findall(lines[ln - 1]) if ln <= len(lines) else []
+            if hexes:
+                out.append((ln, "WARN", "status-hex", f"{hexes[0]} is Bootstrap's own status colour written by hand: "
+                            "use the classes (bg-danger / bg-warning / bg-success, text-*) or the $danger / $warning / "
+                            "$success variables, which follow the theme and dark mode"))
+                break
+    # request ids ("(R2)", "R12:") copied into code comments: bookkeeping a reviewer reads as clutter
+    if path.endswith((".py", ".xml", ".js")) and not _core_file(path, ctx):
+        for ln in sorted(added):
+            c = REQ_COMMENT.search(lines[ln - 1]) if ln <= len(lines) else None
+            if c:
+                out.append((ln, "WARN", "request-id-comment", f"'{c.group(1).strip()}' is a request id in a "
+                            "code comment: say in the comment what the code does instead"))
+                break
+    if path.endswith((".scss", ".css")):          # styles get the Bootstrap variable check only
+        if "/static/lib/" in path:
+            return []
+        from odoo_agent.verify_version_api import check_styles
+        return [(path, *f) for f in sorted(out + list(check_styles(ctx.src, lines, added, path)))]
+    # undecodable bytes are dropped silently (errors="ignore"), so a latin-1 .py would pass every check
+    # although Python refuses to import it (no coding line): the install stops
+    if raw is not None and path.endswith(".py") and not re.search(rb"^[ \t\f]*#.*?coding[:=]", b"\n".join(raw.split(b"\n")[:2]), re.M):
+        try:
+            raw.decode("utf-8")
+        except UnicodeDecodeError as e:
+            out.append((raw[:e.start].count(b"\n") + 1, "ERROR", "syntax", "this file is not UTF-8 (byte "
+                        f"{raw[e.start]:#x}): Python refuses to import it and the install stops. Save it as UTF-8"))
+    if "/migrations/" in path or "/upgrades/" in path:
+        out.append((min(added), "WARN", "migration", "migration script touched: needs explicit approval (ask the user first)"))
+    base = os.path.basename(path)
+    if base == "__manifest__.py":
+        check_manifest(path, lines, added, ctx, out)
+    elif base == "__init__.py":
+        check_tail_append(path, lines, added, ctx, out, re.compile(r"^\s*from\s+\.\s+import\b"))
+    elif path.endswith(".py"):
+        check_py(path, lines, added, ctx, out)
+    elif path.endswith(".xml"):
+        check_xml(path, lines, added, ctx, out)
+    elif path.endswith(".js"):
+        # 17 only transpiles annotated files (js_transpiler is_odoo_module(content)): an ES module without the line
+        # breaks the whole backend bundle (white screen)
+        if 0 < ctx.version <= 17 and "/static/src/" in path and 1 in added and re.search(r"^\s*(import|export)\b", "\n".join(lines), re.M) \
+                and "@odoo-module" not in "\n".join(lines[:5]):
+            out.append((1, "ERROR", "odoo-module", "17 only loads JS files that start with /** @odoo-module **/: without it "
+                        "the import breaks the whole asset bundle (white screen)"))
+    if path.endswith(".csv") and "/tests/" not in path:
+        check_csv_rows(lines, added, out)
+    if base in ("ir.model.access.csv", "ir.access.csv"):
+        man = os.path.join(os.path.dirname(os.path.dirname(ctx.path)), "__manifest__.py")
+        text = "\n".join((vfs or {}).get(man) or (open(man, encoding="utf-8", errors="ignore").read().split("\n") if os.path.isfile(man) else []))
+        # loaded by the manifest: the install crashes (ERROR); a leftover file nothing loads only misleads (WARN)
+        level = "ERROR" if re.search(rf"['\"][^'\"]*\b{re.escape(base)}['\"]", text) or not text else "WARN"
+        if ctx.version >= 20 and base == "ir.access.csv":
+            check_access_rows(lines, added, out, ctx.src)
+            hint = access_hint(ctx.src)      # once, on the first wrong row
+            first = next((i for i, f in enumerate(out) if f[2] == "access-row"), None)
+            if hint and first is not None:
+                out[first] = out[first][:3] + (out[first][3] + f". {hint[:1].upper() + hint[1:]}",)
+        if 0 < ctx.version < 20 and base == "ir.model.access.csv":
+            check_model_access_perms(lines, added, out)
+        if 0 < ctx.version < 20 and base == "ir.access.csv":
+            out.append((1, level, "access-csv", f"ir.access.csv only exists from 20: use security/ir.model.access.csv on {ctx.version}. {access_hint(ctx.src)}".rstrip(". ")))
+        if ctx.version >= 20 and base == "ir.model.access.csv":
+            out.append((1, level, "access-csv", "ir.model.access is gone in 20: use security/ir.access.csv (odoo-where ir.access)"
+                        + ("" if level == "ERROR" else " (this file is not loaded by the manifest: delete it)") + f". {access_hint(ctx.src)}".rstrip(". ")))
+        check_tail_append(path, lines, added, ctx, out, re.compile(r"^\w[^,]*,"))
+    out += _cross(path, lines, added, vfs)
+    # a finding may name another file of the module as a 5th item (old-syntax: the line an upgrade script rewrites)
+    found = [(f[4] if len(f) > 4 else path, *f[:4]) for f in sorted(out) if f[2] not in PROJECT_RULES or f[2] in ctx.rules]
+    if path.endswith(".py") and any(f[3] in QUIET_DEAD and f[0] == path for f in found):
+        found = _quiet_api(path, lines, found, ctx.src)
+    return drop_old(path, lines, added, vfs, found)
+
+
+# a name that does not exist only matters on a line that runs: an unknown model in a test helper nothing calls
+# (l10n_mx_xml_polizas test_xml_polizas.py _get_xml_polizas_data, l10n_ro_edi_stock tests/common.py change_product_qty)
+QUIET_DEAD = {"api", "unknown-model"}
+
+
+def _quiet_api(path, lines, found, src=None):
+    """Drop the api findings (a name the model lacks) on lines that never run or run only when the name exists:
+    a skipped test (documents test_documents_document.py @skip('TODO: move to controller')), a test helper nothing
+    calls, a read guarded by hasattr(obj, 'f') / 'f' in obj, a bad create key in a test that expects AccessError."""
+    try:
+        tree = ast.parse("\n".join(lines))
+    except SyntaxError:
+        return found
+    dead, guards, denied = _skipped_spans(lines), [], []
+    for n in ast.walk(tree):
+        # `if hasattr(obj, 'f'):` / `if 'f' in obj:` / `'f' in obj._fields`: the block reads obj's fields only where
+        # the optional module that adds them is installed, siblings included (enterprise 18 l10n_de_pos_cert
+        # pos_order_line.py: hasattr(config, 'settle_due_product_id') then config.deposit_product_id)
+        if isinstance(n, ast.If):
+            for t in ast.walk(n.test):
+                obj = t.args[0] if isinstance(t, ast.Call) and getattr(t.func, "id", "") == "hasattr" and len(t.args) == 2 \
+                    else t.comparators[0] if isinstance(t, ast.Compare) and len(t.ops) == 1 and isinstance(t.ops[0], ast.In) \
+                    and isinstance(t.left, ast.Constant) and isinstance(t.left.value, str) else None
+                if obj is not None:
+                    o = re.sub(r"\._fields$", "", ast.unparse(obj))
+                    guards.append((n.lineno, n.body[-1].end_lineno or n.lineno, o))
+        # with self.assertRaises(AccessError): create() checks the ACL before the keys (documents_spreadsheet
+        # test_spreadsheet_collaborative.py test_create_user: a stale key under a user with no create right)
+        if isinstance(n, ast.With) and any(re.search(r"assertRaises\(\s*(\w+\.)*AccessError\b", ast.unparse(i.context_expr))
+                                           for i in n.items):
+            denied.append((n.body[0].lineno, n.end_lineno or n.lineno))
+    if "/tests/" in path:
+        # a helper of a test class nothing calls (enterprise 20 l10n_au_hr_payroll_account
+        # test_single_touch_payroll.py create_leave, beside a nested create_leave of the same name)
+        for cls in (c for c in ast.walk(tree) if isinstance(c, ast.ClassDef)):
+            for fn in cls.body:
+                if isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) and not re.match(r"test|setUp|tearDown|__", fn.name) \
+                        and not (fn.name.startswith("_") and _defined_elsewhere(fn.name, path, src, (fn.lineno, fn.end_lineno))) \
+                        and any(f[3] in QUIET_DEAD and fn.lineno <= f[1] <= fn.end_lineno for f in found) \
+                        and not _called_anywhere(fn.name, path, src, cls.name, (fn.lineno, fn.end_lineno)):
+                    dead.append((fn.lineno, fn.end_lineno))
+    # a report.<name> model only runs for the report action whose report_name is <name>: with no action (and no
+    # other code) naming it, Odoo never asks it for values (enterprise 20 l10n_be_hr_payroll 273S_pdf.py
+    # 'report.l10n_be_hr_payroll_273s_274.273s' vs report_name l10n_be_hr_payroll.report_273S)
+    for cls in (c for c in tree.body if isinstance(c, ast.ClassDef) and src and os.path.isdir(src)):
+        name = next((s.value.value for s in cls.body if isinstance(s, ast.Assign) and len(s.targets) == 1
+                     and getattr(s.targets[0], "id", "") == "_name" and isinstance(s.value, ast.Constant)
+                     and isinstance(s.value.value, str)), "")
+        if name.startswith("report.") and any(f[3] in QUIET_DEAD and cls.lineno <= f[1] <= cls.end_lineno for f in found):
+            r = subprocess.run(["grep", "-rlF", "--include=*.py", "--include=*.xml", "--include=*.js", name[7:], src,
+                                *[d for d in [_manifest_dir(path)] if d]], capture_output=True, text=True)
+            if not [f for f in r.stdout.split() if os.path.abspath(f) != os.path.abspath(path)]:
+                dead.append((cls.lineno, cls.end_lineno))
+    keep = []
+    for f in found:
+        ln = f[1]
+        if f[3] in QUIET_DEAD and f[0] == path and any(a <= ln <= b for a, b in dead):
+            continue
+        if f[3] == "api" and f[0] == path:
+            if "create / write raises" in f[4] and any(a <= ln <= b for a, b in denied):
+                continue
+            m = re.search(r"has no (?:field|method) '(\w+)'", f[4])
+            code = re.sub(r"\s*\.\s*", ".", lines[ln - 1]) if m and ln <= len(lines) else ""
+            if m and any(a <= ln <= b and re.search(rf"(?<![\w.]){re.escape(o)}\.{m.group(1)}\b", code)
+                         for a, b, o in guards):
+                continue
+        keep.append(f)
+    return keep
+
+
+def _called_anywhere(name, path, src=None, cls=None, span=None):
+    """Some code of the checkout (or of the module, without one) names `name` outside its def: `.name`, a string, or a
+    bare name in a file with no nested def of that name. Another file counts only when it names the class `cls` (a
+    subclass or an import): hr_holidays tests have their own self.create_leave. Lines of `span` (the def itself) do not
+    count: l10n_ro_edi_stock tests/common.py change_product_qty calls the wizard's own change_product_qty()."""
+    # the module's own folder too: a module outside the checkout calls its helpers there
+    roots = [r for r in ([src] if src and os.path.isdir(src) else []) + [_manifest_dir(path)] if r]
+    r = subprocess.run(["grep", "-rlw", "--include=*.py", "--include=*.xml", "--include=*.js", name, *roots],
+                       capture_output=True, text=True)
+    for f in r.stdout.split():
+        text = open(f, encoding="utf-8", errors="ignore").read()
+        if cls and os.path.abspath(f) != path and not re.search(rf"\b{cls}\b", text):
+            continue
+        nested = os.path.abspath(f) == path and re.search(rf"^\s{{8,}}(async\s+)?def\s+{name}\b", text, re.M)
+        for m in re.finditer(rf"\b{name}\b", text):
+            line = text[text.rfind("\n", 0, m.start()) + 1:text.find("\n", m.end())]
+            if re.match(rf"\s*(async\s+)?def\s+{name}\b", line):
+                continue
+            if span and os.path.abspath(f) == os.path.abspath(path) and span[0] <= text.count("\n", 0, m.start()) + 1 <= span[1]:
+                continue
+            if text[m.start() - 1:m.start()] in (".", "'", '"') or not nested:
+                return True
+    return False
+
+
+def _test_fixture(path):
+    """A test_* module filed under a Hidden category (Odoo's own test_performance, test_orm, test_base)."""
+    d = _manifest_dir(path)
+    if not os.path.basename(d).startswith("test_"):
+        return False
+    try:
+        text = open(os.path.join(d, "__manifest__.py"), encoding="utf-8").read()
+    except OSError:
+        return False
+    return bool(re.search(r"['\"]category['\"]\s*:\s*['\"]Hidden\b", text))
+
+
+def _view_editable(path, model, field):
+    """A view record of `model` in the module shows `field` with a readonly= condition (not a plain true)."""
+    if not model:
+        return False
+    d = _manifest_dir(path)
+    for root, _dirs, files in os.walk(d):
+        for f in (x for x in files if x.endswith(".xml") and "/static/" not in root + "/"):
+            text = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+            for m in re.finditer(r"<record\b[^>]*model=[\"']ir\.ui\.view[\"'][^>]*>(.*?)</record>", text, re.S):
+                body = m.group(1)
+                if not re.search(rf"name=[\"']model[\"'][^>]*>\s*{re.escape(model)}\s*<", body):
+                    continue
+                for fm in re.finditer(rf"<field\b[^>]*\bname=[\"']{re.escape(field)}[\"'][^>]*>", body):
+                    ro = re.search(r"\breadonly=[\"']([^\"']*)[\"']", fm.group(0))
+                    if ro and ro.group(1).strip() not in ("1", "True", "true"):
+                        return True
+    return False
+
+
+def _manifest_dir(path):
+    d = os.path.dirname(os.path.abspath(path))
+    while d != "/" and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+        d = os.path.dirname(d)
+    return d if d != "/" else os.path.dirname(os.path.dirname(os.path.abspath(path)))
+
+
+def _skipped_spans(lines):
+    """(first, last) lines of the functions / classes decorated with an unconditional @skip(...) / @unittest.skip(...),
+    bare @unittest.skip too (enterprise 20 account_asset test_account_asset.py), and of the tests whose first statement
+    is self.skipTest(...) / raise SkipTest (enterprise 20 l10n_au_hr_payroll_account test_single_touch_payroll.py)."""
+    try:
+        tree = ast.parse("\n".join(lines))
+    except SyntaxError:
+        return []
+    out = []
+    for n in ast.walk(tree):
+        if not isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        body = [b for b in n.body if not (isinstance(b, ast.Expr) and isinstance(b.value, ast.Constant))]
+        first = ast.unparse(body[0]) if body and not isinstance(n, ast.ClassDef) else ""
+        if any(re.fullmatch(r"(\w+\.)*skip(\(.*)?", ast.unparse(d), re.S) for d in n.decorator_list) \
+                or re.match(r"self\.skipTest\(|raise (\w+\.)*SkipTest\b", first):
+            out.append((n.lineno, n.end_lineno or n.lineno))
+    return out
+
+
+GENERIC = {"old-syntax", "import"}
+
+
+def condense(found):
+    """Many 'no help=' warnings in one file bury the errors: one line per file instead."""
+    helps = {}
+    for f in found:
+        if f[3] == "help":
+            helps.setdefault(f[0], []).append(f)
+    out = [f for f in found if f[3] != "help" or len(helps[f[0]]) <= 3]
+    # the generic rules (an upgrade script rewrites it, the file fails at import) say again what a specific ERROR on
+    # the same line already says (<tree>: [tree] + [old-syntax]; @api.multi: [api] + [import]): an audit listed 4 of
+    # 10 errors twice
+    specific = {(f[0], f[1]) for f in out if f[2] == "ERROR" and f[3] not in GENERIC}
+    out = [f for f in out if f[3] not in GENERIC or (f[0], f[1]) not in specific]
+    for path, hs in helps.items():
+        if len(hs) > 3:
+            names = [re.search(r"'(\w+)'", h[4]).group(1) for h in hs]
+            out.append((path, hs[0][1], "WARN", "help", f"{len(hs)} new fields have no help= (style only, not a crash; add help=\"...\" to each): {', '.join(names)}"))
+    return sorted(out, key=lambda f: (f[2] != "ERROR", f[0], f[1]))
+
+
+def main(argv):
+    if argv[:1] in (["-h"], ["--help"], ["help"]):       # the usage, not a check of a file named --help
+        print(__doc__.strip())
+        return 0
+    from odoo_agent import bridge
+    if bridge.in_snap():                # in a strict snap Odoo's Python and psql only run on the host
+        return bridge.forward("odoo-check", argv)
+    from odoo_agent import project
+    project.session_start_env()         # run from the agent's shell: commits before its session are not its change
+    global BASE, FULL
+    if "--scope" in argv:                            # --scope module: old findings too (an audit, a migration)
+        i = argv.index("--scope")
+        FULL = argv[i + 1:i + 2] == ["module"]
+        argv = argv[:i] + argv[i + 2:]
+    if argv[:1] == ["--patch"] and len(argv) > 1:
+        vfs, added, problems = patched(argv[1], os.getcwd())
+        found = []
+        for path in vfs:
+            found += check_file(path, vfs[path], added[path], vfs)
+        for p in problems:
+            print(f"patch: WARN [patch] {p}" + ("" if "git apply" in p else ": that part could not be applied, so it was not checked"))
+        # a finding marked as a false alarm (odoo_agent/waivers.py) is listed, it does not count
+        found, waived = waive(found, vfs)
+        for path, ln, level, rule, msg in condense(found) + waived:
+            print(f"{os.path.relpath(path)}:{ln}: {level} [{rule}] {msg}")
+        if how(found):
+            print(how(found))
+        if not vfs:
+            print("patch: no file of the patch could be applied here")
+        elif not found and not problems:
+            print(checked_line(list(vfs)))
+        return 1 if found or problems or not vfs else 0
+    if argv[:1] == ["--since"] and len(argv) > 1:
+        BASE, argv = argv[1], argv[2:]
+        # a revision git does not know (a typo: origin/mian) makes every diff empty: exit 0, "all clean"
+        if git(os.getcwd(), "rev-parse", "--show-toplevel") is not None and \
+                git(os.getcwd(), "rev-parse", "--verify", "-q", BASE + "^{commit}") is None:
+            sys.exit(f"odoo-check: --since {BASE}: git does not know this revision (nothing was checked)")
+    if not argv and BASE == "HEAD":
+        BASE = recent_base(os.getcwd())
+        if BASE != "HEAD":
+            # say which lines count: committed but unpushed lines are checked too, and nothing told the user why
+            # lines `git diff HEAD` does not show were flagged (a nested repo with no remote)
+            n = len((git(os.getcwd(), "rev-list", f"{BASE}..HEAD") or "").split()) if BASE != EMPTY_TREE else None
+            print(f"odoo-check: lines added since {BASE[:10] if BASE != EMPTY_TREE else 'the first commit'}"
+                  + (f" ({n} commit(s) not pushed to any remote count as this change)" if n else
+                     " (no commit of this repository was ever pushed: all of it counts as this change)")
+                  + "; only the uncommitted edits: odoo-check --since HEAD")
+    files = argv or changed_files(os.getcwd())
+    cwd = os.getcwd()
+    found = []
+    # a folder argument is every file of it (a folder used to give no output at all, read as "clean")
+    paths = [q for f in files for q in (folder_files(os.path.join(cwd, f)) if os.path.isdir(os.path.join(cwd, f))
+                                        else [os.path.join(cwd, f)])]
+    # ponytail: one file after the other. Checking files in parallel raced on the index: workers building or
+    # refreshing the same index at once saw it half built (false ERRORs, missing findings); parallel only with an
+    # index built once in the parent and opened read-only by each worker
+    # incremental: only the files that changed and the files naming the same models are checked again (verify_cache.py)
+    from odoo_agent import verify_cache
+    key = verify_cache.run_key(cwd, BASE, ow.find_source(cwd), repr(ow.find_card(cwd)) + f"|full={FULL}")  # env is in the key
+    run = verify_cache.Run(f"{key}|named={bool(argv)}", paths)       # nothing changed at all: the last answer
+    if run.seen:
+        print(run.seen)
+        return run.rc
+    found = verify_cache.checked(paths, check_file, key, OLD)
+    from odoo_agent.core_scope import drop_house                     # Odoo's own modules: no house rules
+    found = drop_house(found)
+    found, waived = waive(found)
+    for path, ln, level, rule, msg in condense(found) + waived:
+        print(f"{path}:{ln}: {level} [{rule}] {msg}")
+    if how(found):
+        print(how(found))
+    if not found:
+        # files named on the command line with no changed line: "no finding" read as "clean" on a broken old module
+        same = [] if FULL or not argv else [q for q in paths if q.endswith((".py", ".xml", ".csv", ".js"))
+                                             and not added_lines(q, sum(1 for _ in open(q, "rb")))]
+        print(unchanged_line(same, paths, cwd) if same and len(same) == len(paths) else checked_line(paths))
+    if OLD:
+        print(old_line(OLD))
+    # no checkout found: the version rules (APIs, JS, icons, access) had nothing to compare with
+    nosrc = sorted(os.path.relpath(m, cwd) for m in _modules(paths) if not ow.find_source(m))
+    if nosrc:
+        print(f"odoo-check: no Odoo checkout found for {', '.join(nosrc[:4])} (no odoo-bin above it, no source: in its "
+              "card): the version checks were skipped, so this is no all-clear. Run it inside the checkout, or set "
+              "source: <checkout> in the project card")
+    return run.done(1 if found else 0)
+
+
+def old_line(old):
+    files = sorted({"/".join(f[0].split("/")[-3:]) for f in old})
+    return (f"odoo-check: {len(old)} finding{'s' * (len(old) != 1)} already in {', '.join(files[:4])} before this change, on "
+            "lines it did not write: left alone (not this change's; to see and fix them: odoo-check --scope module <module>)")
+
+
+def _modules(paths):
+    """The module folders of these files."""
+    mods = set()
+    for p in paths:
+        d = os.path.dirname(os.path.abspath(p))
+        while d != "/" and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+            d = os.path.dirname(d)
+        if d != "/":
+            mods.add(d)
+    return mods
+
+
+def unchanged_line(same, paths, cwd):
+    mods = sorted(os.path.relpath(m, cwd) for m in _modules(paths))
+    return (f"odoo-check: no changed line in the {len(same)} file{'s' * (len(same) != 1)} given: "
+            f"only new and changed lines are checked. To check the old code too: odoo-agent audit {' '.join(mods) or '<module>'}")
+
+
+def checked_line(paths):
+    """A clean run still says what it read: no output must never be taken for 'clean'."""
+    mods = _modules(paths)
+    if not paths:
+        return "odoo-check: no file to check (no change found here); pass files or a module folder"
+    return (f"odoo-check: {len(paths)} file{'s' * (len(paths) != 1)} of {len(mods)} module{'s' * (len(mods) != 1)} "
+            "checked, no finding")
+
+
+
+CREATE_CALL = re.compile(r"""(?:env\[\s*['"]([\w.]+)['"]\s*\]|\bself)((?:\s*\.\s*(?:sudo|with_context|with_company|with_user|with_env)\((?:[^()]|\([^()]*\))*\))*)\s*\.\s*create\(""")
+
+
+def _creates_without(path, model, field):
+    """Does a python create() of model in the module leave field out? Only a dict literal (or a variable holding
+    one, never filled later) is read; values built elsewhere (`create(val_list)`, a comprehension, a ** spread)
+    cannot be judged and stay quiet (core: account_fleet create(val_list), account_asset create(create_list))."""
+    if not model:
+        return True
+    d = os.path.dirname(os.path.abspath(path))
+    while d != "/" and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+        d = os.path.dirname(d)
+    passes = re.compile(rf"""['"]{field}['"]\s*:|\b{field}\s*=|default_{field}\b""")
+    for dp, _d, files in os.walk(d if d != "/" else os.devnull):
+        for f in (os.path.join(dp, x) for x in files if x.endswith(".py")):
+            try:
+                text = open(f, encoding="utf-8", errors="ignore").read()
+            except OSError:
+                continue
+            own = re.search(rf"""_(?:name|inherit)\s*=\s*['"]{re.escape(model)}['"]""", text)
+            for m in CREATE_CALL.finditer(text):
+                if (m.group(1) or "") != model and not (m.group(1) is None and own):
+                    continue
+                depth, i = 1, m.end()                # the create( ... ) arguments
+                while depth and i < len(text):
+                    depth += {"(": 1, ")": -1}.get(text[i], 0)
+                    i += 1
+                args = text[m.end():i - 1].strip()
+                if passes.search(m.group(2)) or _dicts_without(text, args, field) is not True:
+                    continue
+                return True                          # a literal without it: keep the warning
+    return False
+
+
+def _dicts_without(text, args, field):
+    """True: the first create() argument is a dict literal (or a list of them, or a variable assigned only such a
+    literal in this file and never filled later) that lacks field; False: it has it; None: not readable here."""
+    try:
+        call = ast.parse(f"f({args})", mode="eval").body
+    except SyntaxError:
+        return None
+    if not call.args:
+        return None
+    arg = call.args[0]
+    if isinstance(arg, ast.Name):
+        if re.search(rf"\b{re.escape(arg.id)}\s*(\[|\.update\(|\.setdefault\(|\|=)", text):
+            return None                              # filled after the literal (vals['name'] = ...)
+        try:
+            tree = ast.parse(text)
+        except SyntaxError:
+            return None
+        vals = [a.value for a in ast.walk(tree) if isinstance(a, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == arg.id for t in a.targets)]
+        if not vals:
+            return None
+        res = [_literal_without(v, field) for v in vals]
+        return None if None in res else any(res)
+    return _literal_without(arg, field)
+
+
+def _literal_without(node, field):
+    if isinstance(node, (ast.List, ast.Tuple)) and node.elts:
+        res = [_literal_without(e, field) for e in node.elts]
+        return None if None in res else any(res)
+    if isinstance(node, ast.Dict):
+        if any(isinstance(k, ast.Constant) and k.value == field for k in node.keys):
+            return False
+        return None if any(k is None for k in node.keys) else True     # {**vals, ...}: unknown keys
+    return None
+
+
+def _model_name(cls):
+    """The model a class defines or extends (_name, else a single _inherit), '' when it says neither."""
+    for st in cls.body:
+        if isinstance(st, ast.Assign) and len(st.targets) == 1 and isinstance(st.targets[0], ast.Name) \
+                and st.targets[0].id in ("_name", "_inherit") and isinstance(st.value, ast.Constant):
+            return st.value.value
+    return ""
+
+
+def _core_file(path, ctx):
+    """The file belongs to one of Odoo's own modules (a style rule never judges core). core_scope's test also covers an
+    enterprise copy the community git does not track (the VM layout: enterprise_NN/voip status-hex fired there)."""
+    from odoo_agent.odoo_verdicts import odoo_own
+    from odoo_agent.core_scope import in_core
+    d = os.path.dirname(os.path.abspath(path))
+    while d != "/" and not os.path.isfile(os.path.join(d, "__manifest__.py")):
+        d = os.path.dirname(d)
+    return d != "/" and (odoo_own(d, ctx.src) or in_core(path))
+
+
+def _dead_classes(path, base):
+    """'; then remove the class X from views/y.xml too': classes the emptied style file styled that a view of the
+    module still sets (blind readers marked them as leftovers in 4 UI answers)."""
+    moddir = os.path.dirname(path)
+    while moddir != "/" and not os.path.isfile(os.path.join(moddir, "__manifest__.py")):
+        moddir = os.path.dirname(moddir)
+    classes = set(re.findall(r"\.(o_[\w-]+)", base))
+    if moddir == "/" or not classes:
+        return ""
+    hits = []
+    for root, _dirs, files in os.walk(moddir):
+        for f in files:
+            if f.endswith(".xml") and "/static/" not in root + "/":
+                body = open(os.path.join(root, f), encoding="utf-8", errors="ignore").read()
+                hits += [(c, os.path.relpath(os.path.join(root, f), moddir)) for c in sorted(classes)
+                         if re.search(rf"""class=["'][^"']*\b{re.escape(c)}\b""", body)]
+    return "; then remove the class " + ", ".join(f"{c} from {f}" for c, f in hits[:3]) + \
+        " too (nothing styles it any more)" if hits else ""
+
+
+# ── api / unknown-model: a private test helper nothing calls (enterprise l10n_mx_xml_polizas test_xml_polizas.py
+# _get_xml_polizas_data) is dead like a public one, unless the name is a hook another class defines and calls ──
+def _defined_elsewhere(name, path, src, span):
+    """Some other function of the checkout (or of the module) is also named `name`: another file, or a def of this file
+    outside `span` (a base test class calling self._hook() runs the override, which no file names)."""
+    roots = [r for r in ([src] if src and os.path.isdir(src) else []) + [_manifest_dir(path)] if r]
+    r = subprocess.run(["grep", "-rnwE", "--include=*.py", rf"(async\s+)?def\s+{re.escape(name)}", *roots],
+                       capture_output=True, text=True)
+    for hit in r.stdout.splitlines():
+        f, ln, _rest = hit.split(":", 2)
+        if os.path.abspath(f) != os.path.abspath(path) or not span[0] <= int(ln) <= span[1]:
+            return True
+    return False
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
+

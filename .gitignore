@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.cache/
+
+# Private: never publish (local working notes, project cards)
+research/
+projects/*.md
+projects/*.md.bak
+!projects/_template.md
+CLAUDE.md
+TASKS.md
+.claude/
+# Website work (kept locally, not part of the tool)
+website/
+docs/
+
+# Local state
+*.log
+.env
+*.local.json
+website-clean/
+
+# Local-only extras (never published)
+private/

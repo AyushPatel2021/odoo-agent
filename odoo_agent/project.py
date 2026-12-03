@@ -73,7 +73,36 @@ def find_source(start):
     # a project kept outside the checkout (/opt/custom-addons): its card names the checkout (source:)
     card = _find_card(os.path.abspath(start))
     s = card[0].get("source", "") if card else ""
-    return s if s and os.path.exists(os.path.join(s, "odoo-bin")) else None
+    if s and os.path.exists(os.path.join(s, "odoo-bin")):
+        return s
+    # no checkout above and no card (a module folder anywhere): `odoo-check --source <checkout>`, else the checkout
+    # chosen for the module's version (manifest '20.0.1.0.0' -> config.json odoo.20). Outside a project every version
+    # check was skipped, and the user had nothing to point it at
+    s = os.environ.get("ODOO_AGENT_SOURCE", "")
+    if s:
+        return os.path.abspath(os.path.expanduser(s)) if os.path.exists(os.path.join(os.path.expanduser(s), "odoo-bin")) else None
+    return _configured_source(os.path.abspath(start))
+
+
+def _configured_source(start):
+    """The checkout config.json names for the Odoo major of the module at / above / right under `start`."""
+    mans = []
+    d = start if os.path.isdir(start) else os.path.dirname(start)
+    for _ in range(4):                                     # the module of a file a few folders down
+        mans.append(os.path.join(d, "__manifest__.py"))
+        d = os.path.dirname(d)
+    if os.path.isdir(start):                               # a folder of modules
+        mans += sorted(os.path.join(start, x, "__manifest__.py") for x in os.listdir(start))[:50]
+    for m in mans:
+        try:
+            v = re.search(r"""['"]version['"]\s*:\s*['"](\d+)\.\d""", open(m, encoding="utf-8").read())
+        except OSError:
+            continue
+        if v:
+            from . import detect                           # (detect imports this module)
+            s = (detect.config().get("odoo") or {}).get(v.group(1), "")
+            return s if s and os.path.exists(os.path.join(s, "odoo-bin")) else None
+    return None
 
 
 def odoo_version(src):

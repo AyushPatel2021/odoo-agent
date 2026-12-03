@@ -23,9 +23,9 @@ tree = ast.parse(SRC)
 engine = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Engine")
 keep = [n for n in engine.body if isinstance(n, ast.Assign) and any(
     isinstance(t, ast.Tuple) or getattr(t, "id", "") in ("CANDS", "AFTER") for t in n.targets)
-    or isinstance(n, ast.FunctionDef) and n.name in ("explore", "explore_one", "reach", "click_problems", "cmd_check")]
+    or isinstance(n, ast.FunctionDef) and n.name in ("explore", "explore_one", "reach", "click_problems", "cmd_check", "nav")]
 split = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "split_db_data")
-ns = {"json": json, "re": re, "time": __import__("time")}
+ns = {"json": json, "re": re, "time": __import__("time"), "COLD_WAIT": 150}
 exec(compile(ast.fix_missing_locations(ast.Module([split, ast.ClassDef(name="Explore", bases=[], keywords=[], body=keep,
                                                                       decorator_list=[], type_params=[])], [])),
              "ui_engine.py", "exec"), ns)

@@ -166,6 +166,19 @@ with tempfile.TemporaryDirectory() as src:
         assert cross(os.path.join(shop, rel), "not-imported") == [], rel
     assert cross(os.path.join(proj, "my_mod/lonely.py"), "not-imported")              # a really unloaded file
     assert cross(os.path.join(proj, "my_mod/controllers/main.py"), "not-imported")    # a package nobody imports
+    # a file whose import a commit removed is a leftover (core sweep A0009 account onboarding_onboarding.py): a WARN
+    # "dead:", not an ERROR; a file never imported stays an ERROR
+    write(src, "addons/shop/models/old.py", "from odoo import models\n\n\nclass O(models.Model):\n    _inherit = 'res.partner'\n")
+    write(src, "addons/shop/models/__init__.py", "from . import line\nfrom . import old\n")
+    git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run(git + ["commit", "-qam", "add old"], cwd=src, check=True)
+    write(src, "addons/shop/models/__init__.py", "from . import line\n")
+    subprocess.run(git + ["commit", "-qam", "drop the old feature"], cwd=src, check=True)
+    write(src, "addons/shop/models/never.py", "from odoo import models\n\n\nclass N(models.Model):\n    _inherit = 'res.partner'\n")
+    got = cross(os.path.join(shop, "models/old.py"), "not-imported")
+    assert [f[1] for f in got] == ["WARN"] and "dead:" in got[0][3] and "drop the old feature" in got[0][3], got
+    assert [f[1] for f in cross(os.path.join(shop, "models/never.py"), "not-imported")] == ["ERROR"]
+    os.remove(os.path.join(shop, "models/never.py"))
     print("ok: not-imported")
 
     # 3 not-in-manifest: convert_file / file_open by path, chart templates, populate, demo files

@@ -288,8 +288,11 @@ def _mocked_names(ix):
             for root, _d, files in os.walk(os.path.join(src, top, "web", "static", "tests")) if src else ():
                 for fn in files:
                     if fn.endswith(".hoot.js"):
-                        _MOCKED[src] |= {k for m in MOCK_ASSIGN.finditer(_read_js(os.path.join(root, fn), {}))
-                                         for k in _object_keys(m.group(1))}
+                        text = _read_js(os.path.join(root, fn), {})
+                        _MOCKED[src] |= {k for m in MOCK_ASSIGN.finditer(text) for k in _object_keys(m.group(1))}
+                        # mock_functions.hoot.js: `functionsModule.clearMemoizeCaches = ...; return functionsModule;`
+                        for ret in set(re.findall(r"\breturn\s+(\w+)\s*;", text)):
+                            _MOCKED[src] |= set(re.findall(rf"(?<![\w$.]){ret}\.(\w+)\s*=(?!=)", text))
     return _MOCKED[src]
 
 
@@ -1580,6 +1583,7 @@ def _disjoint_literals(cond, fn, theirs_consts=None, our_consts=None):
 def check_conditional_super(ix, path, lines, added, tree, moddir):
     """The diff overrides X.M; another module, unrelated in the module graph, overrides X.M with a conditional super."""
     from .verify_module import _class_models
+    from .core_scope import community, in_core
     import textwrap
     out, own = [], os.path.basename(moddir)
     deps = _all_deps(ix, own)
@@ -1607,6 +1611,10 @@ def check_conditional_super(ix, path, lines, added, tree, moddir):
                 # no database to ask: a custom module outside Odoo's source and outside this module's folder (another
                 # project, a migration folder) does not ship with it
                 f = os.path.realpath(h.get("file") or "")
+                # Odoo's own community module and an enterprise override (website_sale_collect 18 vs
+                # website_sale_stock_renting): community ships and is tested without it, the enterprise side owns that order
+                if f and community(ix.src, path) and not community(ix.src, f) and in_core(path):
+                    continue
                 if not live and f and not f.startswith(os.path.realpath(ix.src) + os.sep) \
                         and not f.startswith(os.path.dirname(os.path.realpath(moddir)) + os.sep):
                     continue

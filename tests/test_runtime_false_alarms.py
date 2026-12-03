@@ -121,6 +121,10 @@ with tempfile.TemporaryDirectory() as src:
     write(src, "addons/web/static/tests/_framework/mock_real.hoot.js",
           "export function mockRealFactory(name, { fn }) {\n    return (r) => {\n        const mod = fn(r);\n"
           "        return Object.assign(mod, {\n            _OriginalReal: 1,\n        });\n    };\n}\n")
+    # mock_functions.hoot.js 20: `functionsModule.clearMemoizeCaches = clearMemoizeCaches; return functionsModule;`
+    write(src, "addons/web/static/tests/_framework/mock_fns.hoot.js",
+          "export function mockFnsFactory(name, { fn }) {\n    return (...a) => {\n        const fnsModule = fn(...a);\n"
+          "        fnsModule.clearCaches = () => {};\n        return fnsModule;\n    };\n}\n")
     write(src, "addons/js_mod/__manifest__.py", "{'name': 'js_mod', 'depends': ['web'], 'assets': {'web.assets_unit_tests': "
           "['js_mod/static/tests/**/*', ('remove', 'js_mod/static/tests/legacy/**/*')]}}")
     ix = index.Index(src, [os.path.join(src, "addons"), os.path.join(src, "odoo", "addons")], quiet=True)
@@ -207,6 +211,8 @@ with tempfile.TemporaryDirectory() as src:
                       if g[2] == "js-import-missing")
     mock = 'import { Real, _OriginalReal } from "@web/core/real";\nconsole.log(Real, _OriginalReal);\n'
     assert js("tests/real.test.js", mock) == []
+    assert js("tests/fns.test.js", 'import { clearCaches } from "@web/core/real";\nclearCaches();\n') == []
+    assert js("tests/fns2.test.js", 'import { clearCache } from "@web/core/real";\nclearCache();\n') == [(1, "ERROR")]
     assert js("src/real_use.js", mock) == [(1, "ERROR")]
     assert js("src/lib_use.js", 'import { Registry, helpers } from "@web/core/lib";\nconsole.log(Registry, helpers);\n') == []
     gone = 'import { Gone } from "@web/core/real";\nconsole.log(Gone);\n'
@@ -214,3 +220,39 @@ with tempfile.TemporaryDirectory() as src:
     assert js("tests/new.test.js", gone) == [(1, "ERROR")]
     assert js("src/unused.js", 'import { Real, Gone } from "@web/core/real";\nconsole.log(Real);\n') == [(1, "WARN")]
     print("ok: js-import-missing")
+
+# conditional-super / core-flow-access on Odoo's own community code: an enterprise override that skips super()
+# (website_sale_collect 18 vs website_sale_stock_renting, A0201) or an unsudoed enterprise caller (hr_contract 18
+# resource_resource.py via project_enterprise, A0045) is not the community module's bug; a community one still is
+from odoo_agent import verify_traps2  # noqa: E402
+with tempfile.TemporaryDirectory() as src:
+    os.environ["ODOO_AGENT_CACHE"] = os.path.join(src, ".cache")
+    write(src, "odoo-bin", "")
+    write(src, "odoo/release.py", "version_info = (20, 0, 0, 'final', 0, '')\n")
+    write(src, "odoo/models.py", "class BaseModel:\n    _name = None\n")
+    write(src, "addons/base/__manifest__.py", "{'name': 'base', 'depends': []}")
+    write(src, "addons/base/models/a.py", "from odoo import models\nclass A(models.Model):\n    _name = 'a.doc'\n"
+          "    def _get_vals(self, kind):\n        return {}\n")
+    skip = "from odoo import models\nclass A(models.Model):\n    _inherit = 'a.doc'\n    def _get_vals(self, kind):\n" \
+        "        if kind != 'card':\n            return super()._get_vals(kind)\n        return {}\n"
+    write(src, "enterprise_20/web_enterprise/__manifest__.py", "{'name': 'web_enterprise', 'depends': ['base']}")
+    write(src, "enterprise_20/aa_ent/__manifest__.py", "{'name': 'aa_ent', 'depends': ['base']}")
+    write(src, "enterprise_20/aa_ent/models/a.py", skip)
+    write(src, "addons/zz_comm/__manifest__.py", "{'name': 'zz_comm', 'depends': ['base']}")
+    write(src, "addons/zz_comm/models/a.py", skip)
+    write(src, "addons/a_mine/__manifest__.py", "{'name': 'a_mine', 'depends': ['base']}")
+    ix = index.Index(src, [os.path.join(src, d) for d in ("addons", "odoo/addons", "enterprise_20")], quiet=True)
+    over = "from odoo import models\nclass M(models.Model):\n    _inherit = 'a.doc'\n    def _get_vals(self, kind):\n" \
+        "        return dict(super()._get_vals(kind), a=1)\n"
+    path = write(src, "addons/a_mine/models/m.py", over)
+    L = over.splitlines()
+    got = {g[3].split()[0] for g in vr.check_runtime(ix, path, L, set(range(1, len(L) + 1)), os.path.join(src, "addons", "a_mine"), {})
+           if g[2] == "conditional-super"}
+    assert got == {"zz_comm"}, got
+    # callers: community sudo, enterprise plain: all sudo for a community file, not for the enterprise one
+    write(src, "addons/base/models/c.py", "def f(self):\n    self.sudo()._helper_x()\n")
+    write(src, "enterprise_20/aa_ent/models/c.py", "def g(self):\n    self._helper_x()\n")
+    assert verify_traps2._callers_all_sudo(ix, "_helper_x", community_of=path)
+    assert not verify_traps2._callers_all_sudo(ix, "_helper_x")
+    assert not verify_traps2._callers_all_sudo(ix, "_helper_x", community_of=os.path.join(src, "enterprise_20/aa_ent/models/a.py"))
+    print("ok: enterprise overrides and callers of community core code")

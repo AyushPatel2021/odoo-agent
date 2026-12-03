@@ -227,6 +227,14 @@ def check_json_str(lines, added, mod):
 
 
 # ── bad-selection ──
+def _typos(wrong, allowed, vals):
+    """{wrong value: the allowed value it misspells} for the values of wrong that are a near miss ('timesheets' /
+    'timesheet') of an allowed value that vals does not hold already."""
+    import difflib
+    rest = sorted(set(allowed) - set(vals))
+    return {w: m[0] for w in wrong for m in [difflib.get_close_matches(w, rest, 1, 0.85)] if m}
+
+
 def _selection_values(ix, model, field, _seen=None, adds=False):
     """The values a selection field takes in this checkout (every selection_add of every module, so a value an
     extension adds is never called wrong), or None when the selection is computed. adds=True: also the values a
@@ -353,8 +361,9 @@ def check_bad_selection(ix, tree, added, core=False):
                 allowed = cache[key]
                 wrong = [v for v in vals if allowed is not None and v not in allowed]
                 # ('state', 'in', ['purchase', 'done']) on 20's purchase.order (purchase_order.py, 'done' gone): a
-                # leftover next to a valid value, the filter still matches what it meant
-                if core and wrong and len(wrong) < len(vals):
+                # leftover next to a valid value, the filter still matches what it meant; unless a wrong value is a
+                # typo of a value the list lacks (crm_sale_project 'timesheets' for 'timesheet': those lines are missed)
+                if core and wrong and len(wrong) < len(vals) and not _typos(wrong, allowed, vals):
                     continue
                 if wrong:
                     out.append((t.lineno, "ERROR" if len(wrong) == len(vals) else "WARN", "bad-selection", f"{', '.join(map(repr, wrong))} is not a value of "
@@ -415,11 +424,13 @@ def check_bad_selection(ix, tree, added, core=False):
                     cache[key] = set().union(*per, *added_vals) if per else None
                 allowed = cache[key]
                 left = ast.unparse(cmp.left)
-                if core and allowed and set(vals) & allowed and set(vals) - allowed:
+                if core and allowed and set(vals) & allowed and set(vals) - allowed \
+                        and not _typos(set(vals) - allowed, allowed, vals):
                     continue
                 if core and allowed and any(t is not cmp and isinstance(t, ast.Compare) and isinstance(t.ops[0], ast.Eq)
                                    and ast.unparse(t.left) == left and isinstance(t.comparators[0], ast.Constant)
-                                   and t.comparators[0].value in allowed for t in chain_of.get(id(cmp), ())):
+                                   and t.comparators[0].value in allowed for t in chain_of.get(id(cmp), ())) \
+                        and not _typos(vals, allowed, vals):
                     continue
                 if allowed and not set(vals) & allowed:
                     out.append((cmp.lineno, "ERROR", "bad-selection", f"{', '.join(map(repr, vals))} is not a value of "

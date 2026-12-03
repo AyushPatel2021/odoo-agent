@@ -165,6 +165,11 @@ core = sorted((g[0], g[1]) for g in verify_traps5.check_bad_selection(ix20, ast.
 assert core == [(9, "ERROR"), (14, "ERROR")], core
 user = sorted((g[0], g[1]) for g in verify_traps5.check_bad_selection(ix20, ast.parse(SEL), ALL(SEL.split("\n"))))
 assert user == [(8, "WARN"), (9, "ERROR"), (12, "ERROR"), (14, "ERROR")], user
+# ... but a misspelt value next to valid ones is a real miss on core too (crm_sale_project 'timesheets', A0351)
+TYPO = SEL.replace("['purchase', 'done']", "['purchase', 'cancell']").replace("self.state == 'done':\n            pass\n        if",
+                                                                               "self.state == 'drafts':\n            pass\n        if")
+core = sorted((g[0], g[1]) for g in verify_traps5.check_bad_selection(ix20, ast.parse(TYPO), ALL(TYPO.split("\n")), core=True))
+assert core == [(8, "WARN"), (9, "ERROR"), (12, "ERROR"), (14, "ERROR")], core
 print("ok: bad-selection: leftovers next to valid values on core")
 
 ix19 = Index(S19, [S19 + "/odoo/addons", S19 + "/addons"], quiet=True)

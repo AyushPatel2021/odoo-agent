@@ -228,6 +228,7 @@ def _self_in_loop(tree, added, mod=None):
     single_names = _caller_single(tree, single, mod) | (_form_only_computes(tree, mod) if mod else set())
     trees = [tree] + (mod["trees"] if mod else [])
     scalars, free = _scalar_fields(trees), _record_free_methods(trees)
+    relational = _scalar_fields(trees, relational=True)
     for fn in ast.walk(tree):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)) or id(fn) in single or fn.name in single_names:
             continue
@@ -245,6 +246,10 @@ def _self_in_loop(tree, added, mod=None):
             # self.tmpl_id.m(...) with m never reading its records: which records hold it does not matter
             called |= {id(c.func.value) for b in loop.body for c in ast.walk(b) if isinstance(c, ast.Call)
                        and isinstance(c.func, ast.Attribute) and c.func.attr in free}
+            # bool(self.m2o) / `not self.m2o` / `if self.m2o:` / `x in self.m2m` / self.m2m.mapped(..): a relational
+            # union never raises, and an existence test on it only differs in a batch mixing set and unset records
+            # (mass_mailing utm_campaign.py _compute_ab_testing_completed): no crash, no picked wrong record
+            called |= _union_tests(loop.body, relational)
             proven = _one_before(fn, loop, scalars)
             seen = set()
             for b in loop.body:
@@ -453,9 +458,10 @@ _RELATIONAL = {"Many2one", "One2many", "Many2many"}
 _ENV_ATTRS = {"env", "pool", "_context", "_cr", "_uid", "_name"}
 
 
-def _scalar_fields(trees):
+def _scalar_fields(trees, relational=False):
     """field names declared only as non-relational fields (fields.Boolean / Char / ...) in these files: reading one on
-    2+ records raises 'Expected singleton', while a many2one / x2many read gives the union."""
+    2+ records raises 'Expected singleton', while a many2one / x2many read gives the union. relational: the names
+    declared only as many2one / x2many fields instead."""
     kinds = {}
     for t in trees:
         for n in ast.walk(t):
@@ -463,7 +469,31 @@ def _scalar_fields(trees):
                     and isinstance(n.value, ast.Call) and isinstance(n.value.func, ast.Attribute) \
                     and isinstance(n.value.func.value, ast.Name) and n.value.func.value.id == "fields":
                 kinds.setdefault(n.targets[0].id, set()).add(n.value.func.attr in _RELATIONAL)
-    return {k for k, v in kinds.items() if v == {False}}
+    return {k for k, v in kinds.items() if v == {relational}}
+
+
+def _union_tests(body, relational):
+    """ids of the self.<relational field> nodes in body used only as a whole: truth test (bool(), not, if / while /
+    ternary test, and / or operand), right side of in / not in, receiver of .mapped()."""
+    def rel(e):
+        return isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) and e.value.id == "self" \
+            and e.attr in relational
+    out = set()
+    for b in body:
+        for n in ast.walk(b):
+            cands = []
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "bool" and len(n.args) == 1:
+                cands = n.args
+            elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "mapped":
+                cands = [n.func.value]
+            elif isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.Not):
+                cands = [n.operand]
+            elif isinstance(n, (ast.If, ast.While, ast.IfExp)):
+                cands = n.test.values if isinstance(n.test, ast.BoolOp) else [n.test]
+            elif isinstance(n, ast.Compare) and all(isinstance(o, (ast.In, ast.NotIn)) for o in n.ops):
+                cands = n.comparators
+            out |= {id(c) for c in cands if rel(c)}
+    return out
 
 
 def _always_evaluated(node):

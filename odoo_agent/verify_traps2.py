@@ -85,7 +85,7 @@ def _on_core_screen(field, moddir, xml, model=None):
     return False
 
 
-def _compute_access(text, lines, added, moddir, vfs, ix=None):
+def _compute_access(text, lines, added, moddir, vfs, ix=None, path=None):
     import ast
     from .own_module import own_models
     try:
@@ -220,7 +220,7 @@ def _compute_access(text, lines, added, moddir, vfs, ix=None):
                 # every caller in the checkout runs it as superuser (product_template.py 843 products.sudo()...
                 # ._update_uom, product_product.py `self = self.sudo()` then self._filter_to_unlink())
                 if ix is not None and (fn.name.startswith("_") or not _screen_calls(ix, fn.name)) and (
-                        _callers_all_sudo(ix, fn.name) or _callers_all_autovacuum(ix, fn.name)):
+                        _callers_all_sudo(ix, fn.name, community_of=path) or _callers_all_autovacuum(ix, fn.name)):
                     continue
                 if ix is not None and fn.name.startswith("_compute_") and \
                         _field_groups_read(ix, inh.group(1), fn.name, groups, os.path.basename(moddir)):
@@ -587,7 +587,7 @@ def check_traps2(ix, path, lines, added, moddir=None, vfs=None):
     if path.endswith(".py"):
         text = "\n".join(lines)
         return _search_operator(ix, text, added) + _prompt_no_date(text, added, moddir, vfs) + \
-            (_compute_access(text, lines, added, moddir, vfs or {}, ix) if moddir else [])
+            (_compute_access(text, lines, added, moddir, vfs or {}, ix, path) if moddir else [])
     return []
 
 
@@ -892,16 +892,22 @@ def _screen_calls(ix, name):
     return bool(getattr(ix, "src", None)) and _screen_calls_at(ix.src, name)
 
 
-def _callers_all_sudo(ix, name, depth=0):
+def _callers_all_sudo(ix, name, depth=0, community_of=None):
     """Every call of .name( outside tests (super() calls of its overrides left out) goes through sudo(): on the
     receiver, or on a name the caller bound to sudo() records first, or the caller is a private method that only runs
     as superuser itself and calls it on records of its own self (sale_planning _get_slot_calendar_and_resource:
     `resource = self.resource_id ... resource._get_calendars_validity_within_period(...)`, reached only through
-    `self.sudo().with_context(...)._get_resource_work_info(...)`)."""
+    `self.sudo().with_context(...)._get_resource_work_info(...)`). community_of: the path of Odoo's own community
+    file being checked: its enterprise callers do not count (hr_contract 18 resource_resource.py: the only unsudoed
+    chain goes through project_enterprise; community ships and is tested without it)."""
+    from .core_scope import community, in_core
     found = False
     if not getattr(ix, "src", None):
         return False                                  # no checkout to search: keep the finding
+    skip_ent = bool(community_of) and community(ix.src, community_of) and in_core(community_of)
     for _f, code in caller_sources(ix.src, name):
+        if skip_ent and not community(ix.src, _f):
+            continue
         for m in re.finditer(rf"\.{re.escape(name)}\(", code):
             recv = _stmt_before(code, m.start()).strip()                         # the statement up to the call
             recv = re.split(r"[=(,]\s*(?=[\w.]+(?:\([^()]*\))*$)", recv)[-1] if "super()" not in recv else recv
@@ -915,7 +921,7 @@ def _callers_all_sudo(ix, name, depth=0):
             caller = re.match(r"\s*(?:async\s+)?def\s+(\w+)", code)
             if depth < 2 and caller and caller.group(1).startswith("_") and root \
                     and _self_records(code[:m.start()], root.group(1)) and not _screen_calls(ix, caller.group(1)) \
-                    and _callers_all_sudo(ix, caller.group(1), depth + 1):
+                    and _callers_all_sudo(ix, caller.group(1), depth + 1, community_of):
                 continue
             return False
     return found

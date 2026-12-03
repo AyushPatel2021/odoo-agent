@@ -4,6 +4,8 @@
   odoo-check                 every changed/untracked file in the current git repo (no git: every module under cwd)
   odoo-check <file|folder>...  those files, every file of a folder (added lines from git diff; whole file if not in git)
   odoo-check --since <rev>   lines added since <rev> (e.g. origin/main: the whole branch before a PR)
+  odoo-check --source <checkout> ...  the Odoo checkout to check against, for a module outside it with no project
+                             card (else the checkout chosen for the manifest's version, then none: no version checks)
   odoo-check --patch <file>  judge a proposed diff (or a markdown answer holding ```diff blocks) WITHOUT applying
                              it: the touched files are patched in a temp copy, the repo is not modified
 
@@ -1094,6 +1096,18 @@ def main(argv):
         i = argv.index("--scope")
         FULL = argv[i + 1:i + 2] == ["module"]
         argv = argv[:i] + argv[i + 2:]
+    if "--source" in argv:                           # the Odoo checkout of a module kept outside it, with no card
+        i = argv.index("--source")
+        src = argv[i + 1] if i + 1 < len(argv) else ""
+        if not os.path.isfile(os.path.join(os.path.expanduser(src), "odoo-bin")):
+            sys.exit(f"odoo-check: --source {src!r}: no odoo-bin there (give the Odoo checkout folder)")
+        os.environ["ODOO_AGENT_SOURCE"] = src
+        argv = argv[:i] + argv[i + 2:]
+    # an option this tool does not have was read as a file name: `--source ~/odoo20` checked ALL of Odoo 20 for
+    # minutes, a missing file crashed with a traceback
+    bad = [a for a in argv if a.startswith("-") and a not in ("--patch", "--since")]
+    if bad:
+        sys.exit(f"odoo-check: unknown option {bad[0]} (odoo-check --help lists them)")
     if argv[:1] == ["--patch"] and len(argv) > 1:
         vfs, added, problems = patched(argv[1], os.getcwd())
         found = []
@@ -1128,6 +1142,9 @@ def main(argv):
                   + (f" ({n} commit(s) not pushed to any remote count as this change)" if n else
                      " (no commit of this repository was ever pushed: all of it counts as this change)")
                   + "; only the uncommitted edits: odoo-check --since HEAD")
+    missing = [f for f in argv if not os.path.exists(os.path.join(os.getcwd(), f))]
+    if missing:
+        sys.exit(f"odoo-check: no such file or folder: {missing[0]}")
     files = argv or changed_files(os.getcwd())
     cwd = os.getcwd()
     found = []

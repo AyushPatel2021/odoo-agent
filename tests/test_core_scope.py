@@ -250,3 +250,16 @@ with mock.patch.object(_cs, "in_core", side_effect=lambda p: "/custom_project/" 
                           ("/src/custom_project/m/tests/t.py", 1, "WARN", "depends", "x")])
     assert [g[0] for g in got] == ["/src/addons/account/models/m.py", "/src/custom_project/m/tests/t.py"], got
 print("ok: depends in core tests")
+
+# anything in core's own test code is dropped (core sweep A0192 test_new_api fixture model, A0526 static/tests mock):
+# a test_* module, tests/ and static/tests/; the same rule in core code and in the user's test module stays
+with tempfile.TemporaryDirectory() as d, mock.patch.object(_cs, "in_core", side_effect=lambda p: "/custom/" not in p):
+    put(os.path.join(d, "odoo", "addons", "test_orm", "__manifest__.py"), "{}")
+    put(os.path.join(d, "custom", "test_mine", "__manifest__.py"), "{}")
+    rows = [(os.path.join(d, "odoo", "addons", "test_orm", "models", "m.py"), 1, "WARN", "self-in-loop", "x"),
+            (os.path.join(d, "addons", "web", "static", "tests", "p.test.js"), 1, "ERROR", "js-import-missing", "x"),
+            (os.path.join(d, "addons", "sale", "models", "m.py"), 1, "WARN", "self-in-loop", "x"),
+            (os.path.join(d, "addons", "sale", "models", "test_utils.py"), 1, "WARN", "self-in-loop", "x"),
+            (os.path.join(d, "custom", "test_mine", "models", "m.py"), 1, "WARN", "self-in-loop", "x")]
+    assert _cs.drop_house(rows) == rows[2:], _cs.drop_house(rows)
+print("ok: core test code dropped")

@@ -57,3 +57,25 @@ assert run(onch) == [], "an onchange sees one record"
 ln = "def f(self):\n    for r in self:\n        r.n = len(self.order_id)\n"
 assert run(ln) == [], "len(self.x) reads the recordset on purpose"
 print("ok: wizard, onchange, len")
+
+# relational union in a truth test / `in` / mapped never raises (mass_mailing utm_campaign.py, core sweep A0145):
+# quiet; a scalar read on the same relation (.name) and an undeclared field keep firing (account_payment.py A0007)
+union = """class C(models.Model):
+    winner_id = fields.Many2one('m')
+    tag_ids = fields.Many2many('t')
+    name = fields.Char()
+
+    def _compute_done(self):
+        for c in self:
+            c.done = bool(self.winner_id)
+            c.x = 1 if not self.winner_id else 2
+            if self.winner_id and c.tag_ids:
+                c.y = c.tag_ids[:1] in self.tag_ids
+            c.z = self.tag_ids.mapped('name')
+"""
+assert run(union) == [], run(union)
+scalar = union.replace("bool(self.winner_id)", "self.winner_id.name").replace("c.z = self.tag_ids", "c.z = self.other_ids")
+assert run(scalar) == [(8, "self-in-loop"), (12, "self-in-loop")], run(scalar)
+assert run(union.replace("winner_id = fields.Many2one('m')", "")) == [(8, "self-in-loop"), (9, "self-in-loop"),
+                                                                     (10, "self-in-loop")], "undeclared: unknown kind"
+print("ok: relational union tests")

@@ -82,11 +82,25 @@ def in_core(path):
     return _core_dir(p if os.path.isdir(p) else os.path.dirname(p))
 
 
-def _fixture(path):
-    """A static file of one of Odoo's own test_* modules: test data, broken on purpose (test_assetsbundle
-    static/invalid_src/xml/invalid_xml.xml, static/accessible.xml holding only a comment)."""
-    parts = os.path.abspath(path).split(os.sep)
-    return "static" in parts and parts[parts.index("static") - 1].startswith("test_")
+def community(src, path):
+    """path is in the checkout's own addons / odoo/addons folders (not an enterprise tree beside them)."""
+    p, src = os.path.realpath(path), os.path.realpath(src or "/nonexistent")
+    return any(p.startswith(os.path.join(src, *d) + os.sep) for d in (("addons",), ("odoo", "addons")))
+
+
+def _test_code(path):
+    """Odoo's own test code: a file under tests/ or static/tests/, or of a test_* module (test_orm, test_new_api
+    fixture models, test_assetsbundle static/invalid_src/xml/invalid_xml.xml broken on purpose). Odoo's CI runs it on
+    every commit and no user ever reaches it: nothing there is a user's bug."""
+    p = os.path.abspath(path)
+    if "tests" in p.split(os.sep)[:-1]:
+        return True
+    d = os.path.dirname(p)
+    while d != os.path.dirname(d):
+        if os.path.isfile(os.path.join(d, "__manifest__.py")):
+            return os.path.basename(d).startswith("test_")
+        d = os.path.dirname(d)
+    return False
 
 
 _SERIES = {}
@@ -178,13 +192,12 @@ def core_excepted(f):
 
 
 def drop_house(found):
-    """found [(path, line, level, rule, message)] without the house rules on Odoo's own modules (and without the
-    parse errors of their test fixtures)."""
-    # Odoo runs its own tests with every module installed: a cross-module reference in a core test is no missing depend
-    # ... and nothing in a migration script of an older series (any module: it never runs)
+    """found [(path, line, level, rule, message)] without the house rules on Odoo's own modules (and without
+    anything in their test code)."""
+    # nothing in a migration script of an older series (any module: it never runs)
     # ... nor a deprecation WARN (t-esc in Owl 3 still renders: when core moves to t-out is Odoo's own schedule)
-    return [f for f in found if not ((f[3] in HOUSE or f[3] == "xml" and _fixture(f[0])
-                                      or f[3] == "depends" and "/tests/" in f[0]
+    # ... nor anything in core's own test code (_test_code: test_* fixture models, static/tests mocks)
+    return [f for f in found if not ((f[3] in HOUSE or _test_code(f[0])
                                       or f[3] in ("owl-template", "qweb") and f[2] == "WARN" and "is deprecated" in f[4])
                                      and in_core(f[0]))
             and not stale_migration(f[0]) and not core_excepted(f)]

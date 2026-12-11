@@ -450,6 +450,22 @@ def _loaded_from_python(moddir, mod, rel, vfs):
     return False
 
 
+@functools.lru_cache(maxsize=256)
+def _import_removed(init, stem):
+    """'<sha> <subject>' of the last commit whose diff of init has a line naming stem, when init names it no more: that
+    commit removed the import. None without git, without such a commit, or on a shallow history that lacks it."""
+    import subprocess
+    try:
+        if re.search(rf"\b{re.escape(stem)}\b", open(init, encoding="utf-8", errors="ignore").read()):
+            return None                                  # the saved file still names it: the edit at hand drops it
+        r = subprocess.run(["git", "-C", os.path.dirname(init), "log", "-1", "--format=%h %s",
+                            f"-G(^|[^A-Za-z0-9_]){re.escape(stem)}([^A-Za-z0-9_]|$)", "--", os.path.basename(init)],
+                           capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() or None if r.returncode == 0 else None
+
+
 def check_registration(ix, path, lines, added, moddir, vfs):
     out, mod = [], os.path.basename(moddir)
     rel = os.path.relpath(path, moddir)
@@ -486,6 +502,14 @@ def check_registration(ix, path, lines, added, moddir, vfs):
                 # builds wrote their webhooks and forgot it until verify, so it blocks now
                 from .own_module import PENDING
                 where = os.path.relpath(os.path.join(here, '__init__.py'), moddir)
+                gone = _import_removed(os.path.join(here, "__init__.py"), stem)
+                if gone:
+                    # the import was there once and a commit took it out: a leftover file (account
+                    # onboarding_onboarding.py, removed by ac106704f3c2 with the invoice onboarding), not a lost feature
+                    out.append((1, "WARN", "not-imported", f"dead: {what} is a leftover: commit {gone} removed `from . "
+                                f"import {stem}` from {where} and nothing loads it since. Delete it, or restore the "
+                                f"import if that removal was a mistake"))
+                    break
                 if what == "this file":
                     msg = f"{what} is not imported in {where}: {PENDING} for Odoo, which never loads it. Add `from . import {stem}` there"
                 else:

@@ -121,3 +121,40 @@ _r = _sp.run([_sys.executable, _os.path.join(_os.path.dirname(_os.path.abspath(_
              capture_output=True, text=True, timeout=60)
 assert _r.returncode == 0 and _r.stdout.startswith("odoo-check: catch Odoo mistakes") and "checked" not in _r.stdout, _r.stdout
 print("ok: odoo-check --help")
+
+# outside a project: an option it does not have was read as a file (`--source ~/odoo20` checked ALL of Odoo 20 for
+# minutes), a missing file crashed with a traceback; --source names the checkout, else the one chosen in config.json
+# for the manifest's version
+import json as _json, tempfile as _tf  # noqa: E401,E402
+_tool = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "bin", "odoo-check")
+with _tf.TemporaryDirectory() as _d:
+    _mod = _os.path.join(_d, "mods", "demo")
+    _os.makedirs(_mod)
+    open(_os.path.join(_mod, "__manifest__.py"), "w").write("{'name': 'demo', 'version': '20.0.1.0.0'}\n")
+    for _args, _want in ((["--bogus", "demo"], "unknown option --bogus"), (["nope.py"], "no such file or folder: nope.py"),
+                         (["--source", _d, "demo"], "no odoo-bin there")):
+        _r = _sp.run([_sys.executable, _tool] + _args, cwd=_os.path.dirname(_mod), capture_output=True, text=True, timeout=60)
+        assert _r.returncode != 0 and _want in _r.stderr and "Traceback" not in _r.stderr, (_args, _r.stderr)
+    _src = _os.path.join(_d, "odoo20")
+    _os.makedirs(_src)
+    open(_os.path.join(_src, "odoo-bin"), "w").write("")
+    _cfg = _os.path.join(_os.environ["HOME"], ".config", "odoo-agent")
+    _os.makedirs(_cfg, exist_ok=True)
+    _old = open(_os.path.join(_cfg, "config.json")).read() if _os.path.exists(_os.path.join(_cfg, "config.json")) else None
+    open(_os.path.join(_cfg, "config.json"), "w").write(_json.dumps({"odoo": {"20": _src}}))
+    try:
+        _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), ".."))
+        from odoo_agent import project as _p
+        assert _p.find_source(_mod) == _src, _p.find_source(_mod)                    # the module folder
+        assert _p.find_source(_os.path.dirname(_mod)) == _src                          # a folder of modules
+        _os.environ["ODOO_AGENT_SOURCE"] = _d                                           # --source wins (no odoo-bin: none)
+        assert _p.find_source(_mod) is None
+        _os.environ["ODOO_AGENT_SOURCE"] = _src
+        assert _p.find_source(_mod) == _src
+    finally:
+        _os.environ.pop("ODOO_AGENT_SOURCE", None)
+        if _old is None:
+            _os.remove(_os.path.join(_cfg, "config.json"))
+        else:
+            open(_os.path.join(_cfg, "config.json"), "w").write(_old)
+print("ok: odoo-check outside a project")

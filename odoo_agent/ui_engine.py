@@ -191,7 +191,13 @@ LINT = r"""JSON.stringify((() => {
 # find what to click: a CSS selector, or the visible element whose own text matches best
 FIND = r"""((q) => {
   const visible = (e) => e && e.offsetParent !== null && e.getClientRects().length;
-  if (/^[.#\[]|[>:=]/.test(q)) { const e = [...document.querySelectorAll(q)].find(visible); return e ? [e, q] : [null, null]; }
+  // a CSS selector: .x #x [x] a>b a:b, or a tag with a class / id / attribute (input.o_searchview_input); one the
+  // browser cannot parse ("Mr. Smith", "Ref: 12") is text after all
+  if (/^[.#\[]|[>:=]|^[a-z][a-z0-9-]*[.#\[]/i.test(q)) {
+    let all = null;
+    try { all = document.querySelectorAll(q); } catch (err) { /* not a selector: its text below */ }
+    if (all) { const e = [...all].find(visible); return e ? [e, q] : [null, null]; }
+  }
   if (/^[a-z_][a-z0-9_]*$/.test(q)) {                 // a button's method or action name from the view: name="action_x"
     const sel = 'button[name="' + q + '"]', e = [...document.querySelectorAll(sel)].find(visible);
     if (e) return [e, sel];
@@ -426,6 +432,19 @@ class Engine(common.HttpCase):
         best = sorted(acts, key=lambda a: (a.id not in linked, "form" in (a.view_mode or "")[:4], a.id))
         return best[0].id if best else None
 
+    def nav(self, url):
+        """navigate_to, patient with a server that is still starting: Page.navigate gives up after 20 s while a fresh
+        engine's first request builds the asset bundles (a first `ui open` FAILed "Page.navigate", and a shot taken
+        right after was blank). Navigate again until it answers, COLD_WAIT at most; the result notes the cold start."""
+        t0 = time.time()
+        while True:
+            try:
+                return self.b.navigate_to(url, wait_stop=True)
+            except TimeoutError:
+                if time.time() - t0 > COLD_WAIT:
+                    raise
+                self.cold = True
+
     def idle(self, backend, timeout=None):
         """Wait until nothing loads: no request in flight, no spinner, the DOM quiet for 250 ms (and, on a backend
         URL, a view or the home menu shown). -> (ms, why it is still busy or '')."""
@@ -525,12 +544,12 @@ class Engine(common.HttpCase):
         if popup:
             # a wizard (target new) has no page of its own: its URL showed an empty page titled "Odoo". Open the home
             # screen and run the action there, as a button does: the dialog opens over it
-            self.b.navigate_to(self.base_url() + ("/odoo" if MAJOR >= 18 else "/web"), wait_stop=True)
+            self.nav(self.base_url() + ("/odoo" if MAJOR >= 18 else "/web"))
             self.idle(backend=True)
             self.js(f"odoo.__WOWL_DEBUG__.root.env.services.action.doAction({popup})")
             self.steps.append({"popup": popup})
         else:
-            self.b.navigate_to(url, wait_stop=True)
+            self.nav(url)
         ms, why = self.idle(backend=url.startswith(self.base_url()))
         res = self.report(int((time.time() - t0) * 1000) if ms >= 0 else -1, why)
         wrong = self.reached(self.expected(target, record)) if not popup else ""
@@ -850,7 +869,7 @@ class Engine(common.HttpCase):
           if (window.__oaPicker) window.__oaPicker.stop();
           {source}
           let [e] = {FIND}({json.dumps(target)});
-          if (!e && !/^[.#\\[]|[>:=]/.test({json.dumps(target)})) {{
+          if (!e && !/^[.#\\[]|[>:=]|^[a-z][a-z0-9-]*[.#\\[]/i.test({json.dumps(target)})) {{
             const want = {json.dumps(target.strip().lower())}, txt = (x) => (x.innerText || '').trim().replace(/\\s+/g, ' ').toLowerCase();
             const hits = new Set([...document.querySelectorAll('body *')].filter((x) => x.offsetParent !== null && txt(x).includes(want)));
             e = [...hits].find((x) => ![...x.children].some((c) => hits.has(c)));     // the innermost one
@@ -900,7 +919,7 @@ class Engine(common.HttpCase):
     def cmd_tour(self, name, url=None, timeout=300, **_):
         self.console.clear()
         self.reset_page_log()
-        self.b.navigate_to(self.url_of(url or ("/odoo" if MAJOR >= 18 else "/web")), wait_stop=True)
+        self.nav(self.url_of(url or ("/odoo" if MAJOR >= 18 else "/web")))
         self.idle(backend=True)
         self.js(f"odoo.startTour({json.dumps(name)}, {{mode: 'auto'}})" if MAJOR >= 18 else
                 f"odoo.startTour({json.dumps(name)})", timeout=30)
@@ -1074,7 +1093,7 @@ class Engine(common.HttpCase):
             except Exception as e:  # noqa: BLE001  (the page went away mid-click: the next one starts from the page again)
                 missed.append(f"{c['label']} ({str(e)[:100]})")
         if clicks:                                        # the screen checked, for the agent's next click / fill
-            self.b.navigate_to(start, wait_stop=True)
+            self.nav(start)
             self.idle(backend=True, timeout=10)
         self.reset_page_log()
         return {"clicks": clicks, "not_reached": missed,
@@ -1121,7 +1140,7 @@ class Engine(common.HttpCase):
         if self.js("location.href").split("#")[0] == base and (c["parent"] is None and there(c["key"])):
             return True
         if self.js("location.href").split("#")[0] != base or not there((c["parent"] or c)["key"]):
-            self.b.navigate_to(start, wait_stop=True)
+            self.nav(start)
             self.idle(backend=True, timeout=10)
         if c["parent"]:
             self.js(f"(() => {{ const p = ({self.CANDS})().find((x) => x.key === {json.dumps(c['parent']['key'])});"
